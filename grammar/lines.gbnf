@@ -1,0 +1,21 @@
+# Output is lines. Each line starts with a channel code and a space, and
+# holds printable ASCII only. The first line must be spoken (S).
+# Lines are separated by one newline. The reply may end right after a line's
+# text (or after its newline), so the model's own end-of-reply token is
+# allowed there and generation stops by itself.
+root  ::= sline ("\n" line)* "\n"?
+sline ::= "S " text
+line  ::= ("S " | "T " | "G ") text | "X " call
+text  ::= [\x20-\x7E]+
+
+# X: one JSON object. The first key is "tool", its value a tool name
+# (bin/tool's ^[a-z][a-z0-9_]*$); then any number of "key": value pairs,
+# where a key is a lowercase name other than "tool" and a value is a JSON
+# string, number, true or false. At most one space around : and ,.
+call   ::= "{" sp "\"tool\"" sp ":" sp "\"" name "\"" sp ("," sp "\"" key "\"" sp ":" sp value sp)* "}"
+name   ::= [a-z] [a-z0-9_]*
+key    ::= [a-su-z_] [a-z0-9_]* | "t" ([a-np-z0-9_] [a-z0-9_]* | "o" ([a-np-z0-9_] [a-z0-9_]* | "o" ([a-km-z0-9_] [a-z0-9_]* | "l" [a-z0-9_]+)?)?)?
+value  ::= string | number | "true" | "false"
+string ::= "\"" ([\x20-\x21\x23-\x5B\x5D-\x7E] | "\\" ["\\/bfnrt])* "\""
+number ::= "-"? ("0" | [1-9] [0-9]*) ("." [0-9]+)? ([eE] [-+]? [0-9]+)?
+sp     ::= " "?

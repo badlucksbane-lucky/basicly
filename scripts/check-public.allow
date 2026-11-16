@@ -1,0 +1,3 @@
+# scripts/check-public.allow -- hits scripts/check-public.sh may accept. One entry per line:
+#   <path glob> :: <ERE the hit's text must match> :: <reason>
+# The reason is mandatory. Keep this list empty unless a match is genuinely required.

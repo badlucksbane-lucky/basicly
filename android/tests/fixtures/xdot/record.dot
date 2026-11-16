@@ -1,0 +1,5 @@
+digraph {
+  node [shape=record]
+  r [label="{a|{b|c}|<p> d}"]
+  r:p -> s
+}

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Conductor-side front for the APK build: the OFFICIAL LLVM 21.1.8 clang, called by distcc on the Pi to
+# PREPROCESS only (the same release as the workers' Termux clang 21.1.8, so builtin headers agree).
+# Unlike the Pi's usual llvm-21.1.8/bin/clang wrapper it does NOT inject the Termux header copy: an APK compiles
+# against the NDK sysroot, which the toolchain file passes as --sysroot. build.sh puts this directory
+# first on PATH (AURORA_SHIM_PATH) so distcc's local `clang` is this one; the remote `clang` is Termux's.
+# BASICLY_LLVM (set by build.sh from basicly/local.env) = that LLVM's root; default $HOME/toolchains/llvm-21.1.8/root.
+exec "${BASICLY_LLVM:-${BASICLY_TOOLCHAINS:-$HOME/toolchains}/llvm-21.1.8/root}/bin/clang++" "$@"

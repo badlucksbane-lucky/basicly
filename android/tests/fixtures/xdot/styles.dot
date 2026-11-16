@@ -1,0 +1,8 @@
+digraph {
+  node [shape=box, style=filled, fillcolor="#ffe0a0"]
+  a -> b [style=dashed]
+  b -> c [style=bold, color=blue]
+  c [shape=diamond, color=red, style=""]
+  subgraph cluster_x { label="cluster"; d; e }
+  d -> e [dir=both, style=dotted]
+}

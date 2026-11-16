@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Stand-in for the real model, used by tests/run.sh. Reads the chat messages
+# on stdin and prints canned lines.
+in="$(cat)"
+last="$(printf '%s' "$in" | jq -r '.[-1].content')"
+# the grammar bin/ask chose for this round (bin/model would send it to llama-server): one log line per
+# round, "<root rule> || <line rule>"
+g="${BASICLY_GRAMMAR:-${BASICLY_HOME:-.}/grammar/lines.gbnf}"
+groot="$(grep -E '^root[[:space:]]+::=' "$g")"; gline="$(grep -E '^line[[:space:]]+::=' "$g")"
+[ -n "${BASICLY_MOCK_GRAMMAR_LOG:-}" ] && printf '%s || %s\n' "$groot" "$gline" >>"$BASICLY_MOCK_GRAMMAR_LOG"
+# looptool: a model that never calls a tool unless forced, then calls the clock tool in every round in
+# which the grammar lets it (both seen on the real model); the grammar is honoured as llama-server would.
+case "$in" in *looptool*)
+  case "$groot" in
+    *'"S One moment.\n" "X " call'*) printf 'S One moment.\nX {"tool":"now"}\n' ;;
+    *) case "$last" in
+         "R "*) if printf '%s' "$gline" | grep -q '"X " call'; then printf 'S Checking the time again.\nX {"tool":"now"}\n'
+                else printf 'S The time is in the tool result.\n'; fi ;;
+         *)     printf 'S It is 14:30.\n' ;;   # not forced: answers without calling (invented)
+       esac ;;
+  esac
+  exit 0 ;;
+esac
+case "$last" in
+  "R "*)
+    printf 'S Your storage check is done.\nT sources: disk_usage\nG digraph {\nG   phone -> media\nG   phone -> apps\nG }\n' ;;
+  *storage*)
+    printf 'S Checking your storage.\nX {"tool":"disk_usage","path":"/"}\nS this line must never be shown\n' ;;
+  *badformat*)
+    printf 'Hello there\nS ok\n' ;;
+  *baddiagram*)
+    printf 'S Here is a drawing.\nG rm -rf something\n' ;;
+  *)
+    printf 'S The S code marks a spoken sentence.\nT sources: line-format\n' ;;
+esac

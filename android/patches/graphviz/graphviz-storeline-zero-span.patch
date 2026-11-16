@@ -1,0 +1,14 @@
+diff -ru a/lib/common/labels.c b/lib/common/labels.c
+--- a/lib/common/labels.c
++++ b/lib/common/labels.c
+@@ -32,6 +32,10 @@
+     lp->u.txt.span = gv_recalloc(lp->u.txt.span, oldsz, oldsz + 1,
+                                  sizeof(textspan_t));
+     span = &lp->u.txt.span[lp->u.txt.nspans];
++    // basicly: the first call's gv_recalloc(NULL, 1, 2) zeroes only element 1, so element 0 starts as
++    // uninitialised heap; for an empty first line (label "\n...") its size.x, layout and free_layout were
++    // then used as is (free_textspan calls free_layout: a jump through heap garbage). Start every span zeroed.
++    *span = (textspan_t){0};
+     span->str = line;
+     span->just = terminator;
+     if (line && line[0]) {

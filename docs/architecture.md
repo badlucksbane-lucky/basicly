@@ -1,0 +1,454 @@
+# Architecture
+
+How basicly turns a question into routed lines. It covers both paths: the shell (`bin/*`, the behavioural
+reference) and the Android app, a port of the same pipeline to plain Java. The diagram channel's renderer
+in the app is in [graphviz.md](graphviz.md). Running and driving the app is in
+[android-app.md](android-app.md).
+
+This is the "Basic build" from the Keyframe Bank Architecture spec, the author's unpublished design
+document (it isn't in this repository). Its later stages (banks, deep mode, low-bit layers and teacher
+training) aren't part of basicly.
+
+## The pipeline
+
+1. A question comes in, typed or spoken (`bin/ask --voice`; the app's Mic button).
+2. `bin/search` finds matching passages in `library/` and matching tools in `tools/` by keyword.
+3. If nothing matches, the reply is "That is outside my library." and the model isn't run.
+   `BASICLY_OPEN=1` turns this off.
+4. Otherwise the model answers in channel-coded lines (S, T, X, G; see the [README](../README.md#how-it-works)).
+   In the shell, G goes to `dot` and is rendered to a 320x240 PNG in `out/`. The app uses its own Graphviz
+   build; see [graphviz.md](graphviz.md).
+5. Every answer is appended to `log/`, together with the passages it was given.
+
+## Passages
+
+One file per passage in `library/`. Each file has a header, a blank line, then the text:
+
+```
+source: user
+date: 2026-11-14
+
+The gate code is on the blue card in the desk.
+```
+
+`source` is `user`, `document`, `teacher` or `model`. Passages with the source `model` are never used as
+facts.
+
+## Tools
+
+One executable per tool in `tools/`. It reads the JSON call on stdin and prints a result. Three comment
+lines describe it:
+
+```
+# desc: now {} - the current date and time
+# words: time date today clock day week month year hour now
+# mode: read
+```
+
+- `desc` is shown to the model.
+- `words` are extra search keywords.
+- Any `mode` other than `read` means the tool changes something. `bin/tool` then asks for a yes on the
+  terminal first; the Android app opens a confirm dialog instead.
+
+What the tools output: the shell tools print what their Termux command prints. The Android app (from M3)
+prints the following:
+
+| tool | Android app output (one line) |
+|---|---|
+| `battery {}` | `{"percentage":72,"status":"NOT_CHARGING","temperature":29.3,"plugged":"USB"}`. These are the keys of the shell's `termux-battery-status \| jq '{percentage,status,temperature}'`, plus `plugged`. `status` is `CHARGING`, `DISCHARGING`, `FULL`, `NOT_CHARGING` or `UNKNOWN`; `temperature` is Celsius with one decimal; `plugged` is `AC`, `USB`, `WIRELESS` or `NONE` (a dock counts as `AC`). Read from the sticky `ACTION_BATTERY_CHANGED` intent |
+| `disk_usage {"path":"~"}` | `/storage/emulated/0: size 110G, used 53G, avail 57G, use 49%`. From StatFs: size = total, used = total - free, avail = available to apps, and use% = ceil(used * 100 / (used + avail)), as `df` computes it. Sizes are in 1024 units, as in toybox `df -h` (one decimal below 10, otherwise rounded). See the path rules below |
+| `now {}`, `note_add` | the same as the shell |
+
+Path rules for the app's `disk_usage`:
+
+- `~`, an empty path or a missing path means shared storage, `/storage/emulated/0`.
+- `~/x` and `/sdcard/x` map into shared storage.
+- The app's own dirs are also allowed (`/storage/emulated/0/Android/data/com.basicly/files`,
+  `/data/user/0/com.basicly/files`), as is anything below these roots.
+- Any other path (`/`, `/data`, `..`, a number) gives
+  `error: path not allowed: <path> (allowed: ...)`. It never throws an exception.
+
+The shell's `tools/disk_usage` prints the last line of `df -h`. On Termux that line has the same numbers,
+in `df`'s own columns.
+
+## Settings (shell)
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `BASICLY_URL` | Model server address | `http://127.0.0.1:8080/v1/chat/completions` |
+| `BASICLY_MAX_TOKENS` | Longest reply | 512 |
+| `BASICLY_NO_GRAMMAR` | Set to 1 to turn the forced format off | off |
+| `BASICLY_NO_TOOL_FIRST` | Set to 1 to never force a tool call (see "Tool gating") | off |
+| `BASICLY_GRAMMAR` | Grammar file that `bin/model` sends (`bin/ask` sets it for each round) | `grammar/lines.gbnf` |
+| `BASICLY_TOP` | Number of passages given to the model | 3 |
+| `BASICLY_MIN_SCORE` | Keyword matches a passage needs | 1 for short questions, otherwise 2 |
+| `BASICLY_OPEN` | Set to 1 to answer even when nothing matches | off |
+| `BASICLY_MUTE` | Set to 1 to print speech only (app: `--ez mute true` or the Mute button) | off |
+| `BASICLY_GFX_SIZE` | Diagram size in inches at 100 dpi | `3.2,2.4` |
+| `BASICLY_MODEL_CMD` | A different model command | `bin/model` |
+
+The app's equivalents are headless extras; see [android-app.md](android-app.md#headless-runs). The shell
+assistant (`bin/*`) doesn't read `local.env`.
+
+## Prompt, grammar and limits
+
+- **`grammar/lines.gbnf`.** Lines are separated by one newline, and a reply may end straight after a
+  line's text, so the model's own end-of-reply token is allowed there: `root ::= sline ("\n" line)* "\n"?`.
+  - An `X` line must be a JSON object whose first key is `"tool"`, with a name matching
+    `^[a-z][a-z0-9_]*$`, followed by `"key": value` pairs.
+  - A key is a lowercase name other than `tool`. A value is a JSON string (no `\u` escapes), a number,
+    `true` or `false`.
+  - Malformed calls such as `{"note_add", "text": ...}` can't be generated.
+  - `bin/tool` and the app accept every call the grammar allows. This was tested with 300 generated
+    calls.
+  - Before the prompt-tuning round, every line had to end with `\n`, and end-of-reply was only allowed
+    after it. Qwen2.5 never wants that, so replies ran to max tokens; see
+    "Ending a reply under the grammar" below.
+- **`prompts/prefix.txt`.** Written for a 1.5B model: 431 tokens with the Qwen tokenizer (the older
+  version was 438).
+  - The code letters are described in prose, so no description line looks like an output line the model
+    could copy.
+  - It has six numbered rules, including one fixed decline sentence (`S I do not know that.`) and
+    "answer from the R line in one S line".
+  - It has two clearly fenced examples. One calls a tool that doesn't exist (`weather`), shown with its
+    R line and the answer from it. The other is a `note_add` call about a fictional passage.
+  - Tool calls are given as `{"tool":"NAME","ARG":"VALUE"}`.
+  - This is variant v3c, chosen over v10, v1a, v3a and v3b on the eval set; see
+    [evaluation.md](evaluation.md#choosing-the-prompt).
+- **The tools list.** The user message shows each tool as the exact X line that calls it:
+  `X {"tool":"now"} - the current date and time`. The line is built from the `# desc:` line, by `bin/ask`
+  (with sed) and by the app (`Prompt.toolLine`).
+- **`BASICLY_MAX_TOKENS` defaults to 512.** It is a safety cap, not a limit on normal answers. The longest
+  single reply round in any eval run was 87 tokens, with p90 about 34 (29 and 24 with the final prompt).
+- **One-shot shell, conversational app.** `bin/ask` never sends earlier questions. The app keeps a short
+  running conversation; see "Conversation" below.
+
+### Grammars derived per question
+
+`bin/ask` derives two grammars from `grammar/lines.gbnf` at ask time. It writes each one to a temp file
+(removed on exit) and passes it to `bin/model` as `BASICLY_GRAMMAR`:
+
+- **Tool first** (round 1, when a tool explains the question; see "Tool gating" below). The reply must be
+  `S One moment.` followed by an X line. `BASICLY_NO_TOOL_FIRST=1` turns it off. Until the tool-gating
+  round, tool first applied whenever search found tools but no passage.
+- **No X line after a tool result** (rounds 2 and later). The `"X " call` alternative is removed from the
+  `line` rule, so the model answers from the R line instead of calling the tool again.
+
+The derived rule lines are the same text that the app's `ToolGrammar` produces. A grammar without
+one-line `root`/`line`/`call` rules is sent unchanged. This is tested in `tests/run.sh` with a mock model
+that honours whatever grammar it is given: it only calls a tool when forced, and then calls it again
+whenever the grammar lets it. Before these two rules, "what time is it" on the shell called `now` in all 4
+rounds and stopped at the tool cap (307 s). With the fixed-decline prompts and no tool first, it answered
+without calling anything ("It's currently 14:30."). The spot check against a real llama-server is in
+[evaluation.md](evaluation.md#shell-spot-check).
+
+The app does the same and adds more rules; see "Per-question grammar (app)" below.
+
+## Tool gating: when tool first may force a call
+
+Tool search is keyword-only, so an out-of-scope question can share one keyword with a tool: "what battery
+does a Tesla use" matches `battery`. Before this round, tool first forced every such question into a call
+whenever no passage matched.
+
+Now there are two levels:
+
+- A tool is **offered** whenever it matches, as before. It is listed in the prompt, and the X line is
+  allowed.
+- Round 1 is **forced** (`S One moment.` plus an X line) only for the tools that `bin/search -f` prints.
+
+A tool must meet both of these conditions to be forced:
+
+1. **It explains the question.** At least two thirds of the question's search terms appear in the
+   tool's `# desc:`/`# words:` lines: `3 * score >= 2 * terms`. These are the same terms search uses:
+   longer than 2 characters and not stop words.
+   - 2 of 3 is enough; 1 of 2, 2 of 4 and 3 of 5 aren't.
+   - A tool whose call takes free text (its desc shows `"..."`, i.e. `note_add`) explains every term
+     when the question's **first** term is one of its `# words:`, as in "remember that ..." or "save a
+     note that ...". The rest of the question is the text to save. "what is a good note taking app" and
+     "please remember ..." don't start with one.
+2. **It matches more terms than the best passage** (no passage counts as 0).
+   - A question with no passage is forced as before, if rule 1 holds.
+   - A tool that clearly fits the question is forced even when one word also matches a passage: for
+     "what is the date today", `now` scores 2 and passage `library-rules` scores 1.
+   - A tie goes to the passage, and nothing is forced: for "what month is it", `now` scores 1 and
+     `plants` scores 1.
+
+`-f` takes the same top N as `-t` (`BASICLY_TOP`) and the same `BASICLY_MIN_TOOL_SCORE`. It compares with
+the passages that `bin/search` itself finds (`BASICLY_LIBRARY`, `BASICLY_MIN_SCORE`). The app's
+`Search.explains`/`Search.first` implement the same rule and are parity-tested against `bin/search -f`.
+Several tools can be forced at once ("phone left" fits both `battery` and `disk_usage`). The app then
+narrows the forced X line to just those tools.
+
+In the app:
+
+- `Search.tools` sets `Hit.first` (rule 1, `Search.explains`).
+- `Search.first(toolHits, passageHits)` keeps the tools that beat the best passage (rule 2).
+- `Basicly` puts them in `Result.toolsFirst` / `Options.firstTools`, and sets `requireTool` only when that
+  list is non-empty.
+- `ToolGrammar.forOptions` narrows the forced X line to `firstTools`. The other offered tools stay offered
+  but can't be the forced call.
+- `last-run.json` gains `tools_first`.
+
+`# words:` lines extended in the tool-gating round (both in the shell headers and in the app registry):
+
+| tool | added | why |
+|---|---|---|
+| `now` | `week month year hour now` | "what day of the week is it" becomes 2 of 2 (was 1 of 2); the rest are plain time words |
+| `battery` | `charged percent left` | "how much battery is left" becomes 2 of 3 (was 1 of 3) |
+| `disk_usage` | `left phone` | "how much free space is on my phone" becomes 3 of 4 (was 2 of 4) |
+
+`much` was deliberately not added, because it would make "how much storage does an iPhone have" 2 of 3.
+M3 added `plugged` to `battery`, since the app's battery tool reports it. Measured results are in
+[evaluation.md](evaluation.md#eval-tool-gating).
+
+## Device-state rule
+
+The tool-gating round left one gap. A question about the phone's own state could be offered a tool without
+being forced, and the model then invented the state. "is my phone charging right now" (battery matches 2 of
+4 terms, not two thirds) got `S The phone is charging.` with no call.
+
+`bin/search -f` now also forces a tool when both of these hold. The app's `Search.tools`/`ownState` do the
+same and are parity-tested.
+
+1. **The question is about the phone's own state.** Its words, normalised as search does but with short
+   words kept, contain a device reference: `my`/`this` + `phone|device|battery|storage|disk`, or `the` +
+   `phone|device`. It must also not be an instruction: no `how do i`, `how can i`, `how should i`,
+   `how to` or `should i`.
+2. **The tool has the most evidence.** The tool's mode must be `read`. Evidence is the question terms it
+   matches, not counting the generic words `phone device now right currently`. It needs at least 1; ties
+   force all of the tied tools.
+
+Rule 2 of tool gating (the tool must match more terms than the best passage) and the top-N cut still
+apply. Also, **an instruction question is never forced, by either rule.** "how do I charge my phone faster"
+is 2 of 3 for `battery`, but it asks how to do something, not what the state is. Its tools are still
+offered. This exception and `plugged` in battery's words were added after the first held-out run; see
+[evaluation.md](evaluation.md#m3-eval).
+
+Examples:
+
+| Question | Forced tool |
+|---|---|
+| "is my phone charging right now" | `battery` (evidence: charging) |
+| "what time does my phone show" | `now` (evidence: time; "phone" doesn't count) |
+| "what battery does a Tesla use", "how do I charge an electric car", "the battery of a car" | nothing new |
+| "how do I charge my phone faster" | nothing (instruction) |
+
+A look-alike that the two-thirds rule forces, and that isn't an instruction, is still forced: "what is the
+storage capacity of a DVD". This is accepted rather than fixed, for the reasons in
+[evaluation.md](evaluation.md#m3-eval).
+
+## Android app: the pure-Java core
+
+```
+MainActivity (UI, intents) ──> Engine (Android: executor thread, assets, JNI)  ──implements──> Model
+                                  │ builds per question                                    ▲
+                                  ▼                                                        │
+            Basicly.ask(q, Settings, Events)   — pure Java, java.* only —                  │
+              Search.library / Search.tools  (bin/search)                                  │
+              decline -> "That is outside my library." (model never called)               │
+              Prompt.system / Prompt.user    (bin/ask's prompt, byte-identical)            │
+              model.generate(messages, Options{grammar,maxTokens,temperature}, Sink) ──────┘
+              route each line: S -> Speech + Events, T -> Events, G -> buffer -> Graphics.Sink,
+                               X -> stop the reply, Tools.call(json, Confirm) -> R line, next round
+              AskLog (log/YYYYMMDD.log), LogStats (bin/stats)
+```
+
+M2 ported `bin/search`, `bin/ask`, `bin/tool`, `bin/stats` and `lib/channels.sh` to plain Java. Search,
+decline, prompt assembly, line routing, the tool loop, the log and stats all behave like the shell on the
+same inputs (parity-tested; see [android-build.md](android-build.md#tests)). The shell code stays
+unchanged and remains the reference. The core
+(`{Basicly,Search,Prompt,Tools,Graphics,AskLog,LogStats,Json,Text,Model,DataInstaller}.java`) uses `java.*`
+only.
+
+- **`Model`** (`generate(List<Msg>, Options, Sink) -> Stats`): messages go in and text pieces come out. If
+  `Sink.piece` returns false, generation stops; this is used at an X line, and the Stop button uses the
+  same seam. `Engine.LlamaModel` implements it in three steps:
+  1. `setSampler(grammar text or null, 0.2)`, with a fresh grammar state for every reply.
+  2. `processChat(roles, contents, max_tokens)`.
+  3. `generateNextToken`, called until it returns null or the sink stops.
+- **The tool round is a real multi-turn chat.** It starts as `[system, user]`. Each round then adds an
+  `assistant` message (the reply's lines so far, X included, each followed by `\n`) and a `user` message
+  (`R <result>`, with newlines turned into spaces). The model's own chat template formats these in native
+  code. Because the conversation only grows, `processChat` reuses the KV cache for the shared prefix. On
+  the Pixel, round 2 decodes about 30-60 new tokens instead of about 600. The roughly 450-token system
+  prompt is also reused across questions.
+- **Seams.** All of these are interfaces in the pure core:
+  - `Basicly.Speech` (M3: `Speaker`, TextToSpeech).
+  - `Basicly.Cancel` (M3: Stop and the cancel extra).
+  - `Tools.Confirm`, which returns `ALLOW`, `DENY` ("refused by user") or `CANNOT_ASK` ("refused: <name>
+    changes something and needs confirmation"). Headless runs use `Headless.confirmFor(yes)`; the UI uses
+    `Confirmation` and the Activity's AlertDialog.
+  - `Tools.Device` (M3: `DeviceInfo`). It is null in the plain-JVM tests and in parity runs, where
+    `battery`/`disk_usage` still answer `error: not available yet`.
+  - `Graphics.Sink`. M2 used `DotFileSink`, the shell's "no dot installed" path, which prints
+    `[graphics saved: <path>]` and is still used by the JVM tests and parity. M4 uses `Graphviz.Sink`.
+- **`Tools`** (the equivalent of `bin/tool`):
+  - `.tool` is taken like `jq -r 'if type == "object" then (.tool // "") else "" end'` over every JSON
+    value in the call, then `$(...)`-stripped.
+  - The name must match `^[a-z][a-z0-9_]*$`, otherwise the result is `error: bad tool call`. An unknown
+    name gives `error: no such tool: <name>`.
+  - Modes other than `read` go through `Confirm`.
+  - Output is capped at 2000 chars.
+  - `now` prints in `date`'s format (`Sat Nov 14 22:08:28 CST 2026`). `note_add` writes the same passage
+    as `tools/note_add`.
+  - The registry's desc/words/mode are tested to equal the header lines of `tools/*`.
+- **G lines** are refused in two cases, and both set `gfx_bad`:
+  - The buffer doesn't start with `digraph`/`graph`/`strict `: `[graphics refused: only Graphviz DOT is
+    accepted]`.
+  - A line matches channels.sh's attribute regex: `[graphics refused: attribute not allowed]`. This is
+    checked on the text as written and again with DOT comments removed (`Graphics.stripComments`). The
+    shell checks only the text as written.
+- **Fixed settings, as in the shell:** temperature 0.2, top 3 passages/tools, minimum score 1 for
+  questions of 2 terms or fewer and 2 otherwise (tools: 1), and 4 rounds.
+
+### Ending a reply under the grammar
+
+In M2, `grammar/lines.gbnf` ended every line with `\n`, and GBNF only allows end-of-generation (EOG) once
+`root` is complete. Qwen2.5 ends a reply with `<|im_end|>` straight after the last line's text. The grammar
+masked that token and forced a `\n`, so the reply ran on to max_tokens. The same happened in llama-server
+(`bin/ask` ran to its 300-token cap).
+
+M2 worked around this with a native patch, `ai_chat-sampler-line-end-eog.patch`. When the grammar would
+accept `\n` and then EOG, the patch sampled the chain again without the grammar, and ended the reply if
+that sample was EOG.
+
+The prompt-tuning round fixed the grammar itself (`root ::= sline ("\n" line)* "\n"?`), so EOG is now
+allowed right after any line's text. That was exactly where the patch would have fired, so it could never
+fire again: its own check (`grammar_allows(pick)` -> "a plain EOG") returned early every time. The patch
+also cost a second, unconstrained sampling pass at nearly every token, because inside a line's text the
+grammar accepts `\n` almost everywhere. So the patch was **removed**.
+
+Only its `lastStopReason` part stays, as `ai_chat-stop-reason.patch`. It returns codes 0, 1 and 3. Code 2
+(`eog_line_end`) is no longer produced; its Java name is kept only so old reports still read correctly.
+
+On the Pixel, every grammar-on reply in the eval runs ends with stop `eog`. Replies end by themselves on
+the shell path too: llama-server returned `finish_reason: stop` with the new grammar. `tests/device-stop.sh`
+remains the regression test.
+
+### Timing definitions
+
+These are summed over a question's rounds; `per_round` has the figures for each round.
+
+- `prompt_*` is the `processChat` call. `prompt_tokens` counts the tokens actually decoded, and
+  `cached_tokens` counts the prompt tokens reused from the KV cache. So `prompt_tok_s` is the decode rate
+  of the new tokens only.
+- `gen_*` is the `generateNextToken` loop. `gen_tokens` counts the tokens the model sampled: the pieces
+  that `generateNextToken` returned, minus the final `"\n"` that the line-end rule added itself on an
+  `eog_line_end` stop (counted in `Model.stream`).
+- `gen_ms` includes the time of the final end-of-generation call, so `gen_tok_s` is slightly
+  conservative.
+
+## Conversation (app)
+
+The app keeps the most recent exchanges (`Conversation`, at most 8 stored).
+
+- Each exchange is the question plus the **S and T lines** of its answer, with their codes. Passages, X/R
+  tool chatter and G lines are left out. Passages are searched again for each question, and tool results
+  go stale (the time, for example).
+- Declined questions, failed runs and answers without an S/T line aren't kept.
+
+`Basicly.ask(q, settings, events, history)` sends the newest `Settings.historyTurns` (3) exchanges as chat
+turns, between the system message and the current question. Each turn is a user message
+`Question: <q>` followed by the assistant's answer. Turns are dropped **oldest first** while either of
+these is true:
+
+- The history adds more than `Settings.historyTokens` (1024) tokens.
+- System + history + this question's messages + max_tokens + 4 tokens of headroom don't fit the context.
+
+Tokens are counted with the model's own tokenizer and chat template (`chatTokenCount`). The fit is redone
+each tool round, and history is never added back within a question. If nothing fits, the question runs
+with no history.
+
+**Search uses the current question only.** The previous question's terms aren't added, because a
+follow-up that names its subject ("and the garbage?") finds its passage on its own. Mixing in old terms
+would pull in the previous question's passages, and the earlier S/T answer already supplies that context.
+As a result, a follow-up with no searchable word of its own ("and why?") is declined, as in the shell.
+
+`Engine` runs every question through `Conversation.ask`: history goes in, and the new exchange is added
+afterwards. The **New conversation** button and `--ez new_conversation true` queue a reset on the same
+executor, so a reset is ordered with the questions. `last-run.json` gains these fields:
+
+- `history[{question,answer}]`: the exchanges actually sent, in the last round.
+- `history_available`, `history_dropped`, `history_tokens`, `history_added`.
+- `n_ctx`, `n_ctx_train` and `settings.n_ctx`.
+
+## Per-question grammar (app)
+
+This departs from an earlier design decision, that the shell and the app share one prompt and one
+grammar; see [history.md](history.md#decisions). `grammar/lines.gbnf` is still the single shared base and
+the default for both paths. The app only derives narrower grammars from it at ask time.
+
+| rule | shell (`bin/ask`) | app |
+|---|---|---|
+| base grammar `grammar/lines.gbnf` (S first, may end after a line, X = JSON with `"tool"` first) | yes | yes |
+| no X line after a tool result (rounds 2+) | yes | yes (with narrowing on) |
+| after a tool result: exactly one S line, no T/G lines (M3) | no | yes (with narrowing on) |
+| tool first (`S One moment.` + a forced X line when a tool explains the question, `bin/search -f`) | yes (any tool name the base `call` rule allows; `BASICLY_NO_TOOL_FIRST=1` turns it off) | yes (only the forced tools, `Search.first`; `--ez no_tool_first true` turns it off) |
+| narrowing to the offered tools and their argument keys | no | yes |
+| diagram first (M4: a question asking for a diagram starts with `S Here is a diagram.` and a DOT block; see [graphviz.md](graphviz.md#diagram-first-app-only)) | no | yes (`--ez no_diagram_first true` turns it off) |
+
+The shell got the after-result rule and tool first in prompt-tuning iteration 2. The after-result rule
+fixes the shell's tool-call loop. Tool first was needed because the shared prompt chosen then (v3a-v3c,
+with the fixed decline sentence) made the shell answer from invention instead of calling the tool: "what
+time is it" got "14:30" and the battery question got "100%". Narrowing stays app-only.
+
+`ToolGrammar` builds the GBNF for each reply at ask time, starting from `grammar/lines.gbnf`:
+
+- **Narrowing** (`Settings.toolGrammar`, on by default; `--ez static_grammar true` turns it off).
+  - The X line may only name a tool that search offered for this question, with exactly the argument
+    keys in that tool's `# desc:` line, each as a JSON string. For example, note_add must have `"text"`,
+    and `now` takes no arguments.
+  - With no tool offered, there is no X line at all.
+  - S, T and G lines are left unchanged, so a reply without a tool call is allowed exactly as before. This
+    is tested: the base grammar and every narrowed variant accept and reject the same plain replies.
+  - Narrowing only removes calls that would have failed anyway: an invented tool, or a missing or wrong
+    key.
+- **Tool first** (`Settings.toolFirst`, on together with narrowing; `--ez no_tool_first true` turns it
+  off). When an offered tool explains the question and matches more terms than the best passage
+  (`Search.first`, equivalent to `bin/search -f`), round 1 must be the fixed line `S One moment.` followed
+  by an X line that calls one of those tools.
+  - Before the tool-gating round, tool first applied whenever search found tools but **no passage**, and
+    allowed a call to any offered tool.
+  - A free S line was tried first, but the model ran that one sentence on to max_tokens (512) on "how much
+    battery is left", because it couldn't end the line before the X line. So the line is now given, and
+    the model only chooses the tool and its arguments.
+  - From round 2, after the R line, the normal narrowed grammar applies.
+  - Questions with a matching passage, and questions that search declined, are never forced.
+  - The cost: an out-of-scope question that matches only a tool's keywords gets that tool's result instead
+    of "I do not know". "how much power does a toaster use" matches `battery`, for example. Tool gating
+    later reduced this.
+- **After a tool result** (rounds 2 and later, with narrowing on), there is no X line, so the model answers
+  from the R line.
+  - Without this rule, the model called `now` or `battery` again after the result (3 calls on "what time
+    is it"), using up the 4-round cap.
+  - Since M3 iteration 2, the app's after-result reply must also be exactly **one S line, then the end**
+    (`ToolGrammar.afterTool`: `root ::= sline "\n"?`). This is prompt rule 3 ("Answer from it in one S
+    line") enforced as grammar. With a second free S line allowed, the model added
+    `S I do not know that.` after a real disk_usage answer.
+  - Barring only the second S line was tried first, and the extra line moved elsewhere. With T allowed,
+    the model wrote made-up `T https://api.example.com/...` lines. With G allowed, it wrote runaway G
+    "diagrams", one of which ran on to max_tokens.
+  - So T and G are barred after a tool result too, and M4 kept this rule: no diagram after a tool result,
+    and diagram first applies to round 1 only.
+  - The shell keeps the base `root` after a tool result, with only the X line removed. The one-S-line
+    rule is app-only.
+- `last-run.json` `settings.tool_grammar` / `settings.tool_first` record what was used.
+
+## Model output: Qwen3 non-thinking mode
+
+Qwen3 is a hybrid thinking model. When `enable_thinking=false`, its jinja template puts an empty
+`<think>\n\n</think>\n\n` after the assistant generation prompt. The app formats chats with llama.cpp's
+legacy (non-jinja) templates, which detect Qwen3's template as plain ChatML and have no such switch.
+
+`android/patches/ai_chat-unthinking-prompt.patch` adds the switch natively:
+
+- When the model's template contains both `enable_thinking` and `<think>`, the empty think block is
+  appended after the generation prompt. This happens in `processChat` and in `chatTokenCount`, so the
+  history budget counts it.
+- `thinkingOff()` (JNI symbol 20) reports it per round, as `thinking_off` in `last-run.json`.
+- The model therefore never generates a think block, so none reaches the grammar or the line router.
+- Other templates, such as Qwen2.5's, are unchanged.
+
+As a second guard, `Model.stream` drops a leading `<think>...</think>` block from any reply before it
+reaches the sink (`Model.ThinkStrip`, counted in `think_stripped`). With the grammar on, this can never
+fire, since the first line must start with `S `.

@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# basicly: ask a question, get three text streams back.
+#   bin/ask "how do I ..."      typed question
+#   bin/ask --voice             spoken question (Android speech-to-text)
+set -u
+BASICLY_HOME="${BASICLY_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+export BASICLY_HOME
+. "$BASICLY_HOME/lib/channels.sh"
+
+MODEL_CMD="${BASICLY_MODEL_CMD:-$BASICLY_HOME/bin/model}"
+LIB="${BASICLY_LIBRARY:-$BASICLY_HOME/library}"
+LOG_DIR="${BASICLY_LOG_DIR:-$BASICLY_HOME/log}"
+
+have jq || { echo "jq is not installed" >&2; exit 1; }
+
+if [ "${1:-}" = "--voice" ]; then
+  have termux-speech-to-text || { echo "termux-speech-to-text not found (install Termux:API)" >&2; exit 1; }
+  q="$(termux-speech-to-text)"
+  echo "[heard] $q"
+else
+  q="$*"
+  [ -n "$q" ] || IFS= read -r q
+fi
+[ -n "$q" ] || { echo "usage: bin/ask \"question\"   or   bin/ask --voice" >&2; exit 1; }
+
+mkdir -p "$LOG_DIR"
+LOG="$LOG_DIR/$(date +%Y%m%d).log"
+log() { printf '%s\n' "$*" >>"$LOG"; }
+log "== $(date +%Y-%m-%dT%H:%M:%S)"
+log "Q $q"
+
+# --- find passages and tools ------------------------------------------------
+ids="$("$BASICLY_HOME/bin/search" "$q" | cut -f2)"
+tools="$("$BASICLY_HOME/bin/search" -t "$q" | cut -f2)"
+forced="$("$BASICLY_HOME/bin/search" -f "$q" | cut -f2)"   # the offered tools tool first may force
+log "P $(echo $ids)"
+
+say_start
+trap say_stop EXIT
+
+# Nothing matches: decline without running the model at all.
+if [ -z "$ids" ] && [ -z "$tools" ] && [ -z "${BASICLY_OPEN:-}" ]; then
+  log "S That is outside my library."
+  say "That is outside my library."
+  log "STAT declined=1"
+  exit 0
+fi
+
+# --- build the prompt -------------------------------------------------------
+ctx=""
+for id in $ids; do
+  ctx+="[passage $id]"$'\n'"$(cat "$LIB/$id.txt")"$'\n\n'
+done
+[ -n "$ctx" ] || ctx="(none)"$'\n'
+
+tooltext=""
+for t in $tools; do
+  # shown as the exact X line that calls the tool: now {} - ...  ->  X {"tool":"now"} - ...
+  tooltext+="$(sed -n -E 's/^# desc:[[:space:]]*//; T; s/^([a-z][a-z0-9_]*) \{\}/X {"tool":"\1"}/; t done; s/^([a-z][a-z0-9_]*) \{/X {"tool":"\1",/; :done; p' "$BASICLY_HOME/tools/$t")"$'\n'
+done
+[ -n "$tooltext" ] || tooltext="(none)"$'\n'
+
+system="$(cat "$BASICLY_HOME/prompts/prefix.txt")"
+user="Passages:"$'\n'"$ctx"$'\n'"Tools:"$'\n'"$tooltext"$'\n'"Question: $q"
+messages="$(jq -n --arg s "$system" --arg u "$user" \
+  '[{role:"system",content:$s},{role:"user",content:$u}]')"
+
+# --- grammar per round --------------------------------------------------------
+# Round 1 uses grammar/lines.gbnf as it is, except "tool first": when an
+# offered tool explains the question (bin/search -f: two thirds of its terms,
+# or a free-text tool named by the first term) and matches more of its terms
+# than the best passage, round 1 must be the line "S One moment." then an X
+# line (the model only picks the call). A tool that matches only part of the
+# question ("what battery does a Tesla use") is still offered but not forced. A round after a tool result uses the
+# base without the X alternative of the line rule, so the model cannot call a
+# tool again and must answer from the R line. The app's ToolGrammar does both
+# (plus per-tool narrowing, app only). Without the after-result rule "what time
+# is it" called now in every round up to the cap; without tool first the model
+# answered tool questions with an invented time or battery level.
+# BASICLY_NO_TOOL_FIRST=1 turns tool first off.
+BASE_GRAMMAR="${BASICLY_GRAMMAR:-$BASICLY_HOME/grammar/lines.gbnf}"
+TMP_GRAMMARS=()
+# derived_grammar <var> <rule> <replacement line>: sets <var> to the base with its one-line
+# <rule> ::= ... replaced (a temp file, removed on exit), or to the base itself when it has no such
+# one-line rule (a hand-edited grammar: used unchanged). Not run in $(...), so the cleanup list survives.
+derived_grammar() {
+  local f
+  if grep -Eq "^$2[[:space:]]+::=" "$BASE_GRAMMAR"; then
+    f="$(mktemp "${TMPDIR:-/tmp}/basicly-grammar.XXXXXX")"; TMP_GRAMMARS+=("$f")
+    awk -v rule="$2" -v repl="$3" '$0 ~ "^" rule "[ \t]+::=" { print repl; next } { print }' "$BASE_GRAMMAR" > "$f"
+    printf -v "$1" '%s' "$f"
+  else
+    printf -v "$1" '%s' "$BASE_GRAMMAR"
+  fi
+}
+cleanup() { say_stop; [ "${#TMP_GRAMMARS[@]}" -gt 0 ] && rm -f "${TMP_GRAMMARS[@]}"; }
+trap cleanup EXIT
+grammar="$BASE_GRAMMAR"
+if [ -n "$forced" ] && [ -z "${BASICLY_NO_TOOL_FIRST:-}" ] \
+   && grep -Eq '^line[[:space:]]+::=' "$BASE_GRAMMAR" && grep -Eq '^call[[:space:]]+::=' "$BASE_GRAMMAR"; then
+  derived_grammar grammar root 'root  ::= "S One moment.\\n" "X " call ("\\n" line)* "\\n"?   # (basicly: search found only tools: call one first)'
+fi
+AFTER_GRAMMAR=""
+
+# --- run the model, route each line as it arrives ---------------------------
+SECONDS=0
+nlines=0; bad=0; rounds=0; first=""
+while :; do
+  rounds=$((rounds + 1)); out=""; tool_json=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -z "$line" ] && continue
+    nlines=$((nlines + 1)); out+="$line"$'\n'; log "$line"
+    if [ "$nlines" -eq 1 ]; then
+      first="$SECONDS"
+      case "$line" in "S "*) ;; *) bad=$((bad + 1)) ;; esac
+    fi
+    case "$line" in
+      "S "*) gfx_flush; say "${line#S }" ;;
+      "T "*) gfx_flush; text "${line#T }" ;;
+      "G "*) gfx_add "${line#G }" ;;
+      "X "*) gfx_flush; tool_json="${line#X }"; break ;;
+      *)     gfx_flush; [ "$nlines" -eq 1 ] || bad=$((bad + 1)); text "$line" ;;
+    esac
+  done < <(printf '%s' "$messages" | BASICLY_GRAMMAR="$grammar" "$MODEL_CMD")
+  gfx_flush
+  [ -n "$tool_json" ] || break
+  if [ "$rounds" -ge "${BASICLY_MAX_ROUNDS:-4}" ]; then
+    text "[stopped: too many tool calls]"
+    break
+  fi
+  result="$("$BASICLY_HOME/bin/tool" "$tool_json" | tr '\n' ' ')"
+  text "[tool] $tool_json -> $result"
+  log "R $result"
+  messages="$(printf '%s' "$messages" | jq --arg a "$out" --arg r "R $result" \
+    '. + [{role:"assistant",content:$a},{role:"user",content:$r}]')"
+  [ -n "$AFTER_GRAMMAR" ] || derived_grammar AFTER_GRAMMAR line 'line  ::= ("S " | "T " | "G ") text   # (basicly: after a tool result: no X line)'
+  grammar="$AFTER_GRAMMAR"
+done
+
+if [ "$nlines" -eq 0 ]; then
+  echo "[no reply from the model: is the model server running? see README]"
+fi
+log "STAT lines=$nlines bad=$bad rounds=$rounds secs=$SECONDS first=${first:--} gfx_bad=$GFX_BAD"

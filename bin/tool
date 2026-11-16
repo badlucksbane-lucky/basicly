@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs one tool call given as JSON, for example: bin/tool '{"tool":"now"}'
+# Prints the result. Tools marked "# mode: read" run freely. Anything else
+# changes something and waits for a yes on the terminal.
+set -u
+HOME_DIR="${BASICLY_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+export BASICLY_HOME="$HOME_DIR"
+json="${1:-}"
+
+command -v jq >/dev/null 2>&1 || { echo "error: jq is not installed"; exit 0; }
+name="$(printf '%s' "$json" | jq -r 'if type == "object" then (.tool // "") else "" end' 2>/dev/null)"
+if ! [[ "$name" =~ ^[a-z][a-z0-9_]*$ ]]; then echo "error: bad tool call"; exit 0; fi
+t="$HOME_DIR/tools/$name"
+if [ ! -x "$t" ]; then echo "error: no such tool: $name"; exit 0; fi
+
+mode="$(sed -n 's/^# mode:[[:space:]]*//p' "$t" | head -n 1)"
+if [ "$mode" != "read" ]; then
+  if [ -n "${BASICLY_YES:-}" ]; then
+    :
+  elif { : >/dev/tty; } 2>/dev/null; then
+    printf 'Allow tool call %s ? [y/N] ' "$json" >/dev/tty
+    read -r answer </dev/tty
+    case "$answer" in y|Y|yes) ;; *) echo "refused by user"; exit 0 ;; esac
+  else
+    echo "refused: $name changes something and needs confirmation"
+    exit 0
+  fi
+fi
+
+printf '%s' "$json" | "$t" 2>&1 | head -c 2000

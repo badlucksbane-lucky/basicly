@@ -1,0 +1,64 @@
+digraph {
+	graph [_draw_="c 9 -#fffffe00 C 7 -#ffffff P 4 0 0 0 220.8 142 220.8 142 0 ",
+		bb="0,0,142,220.8",
+		xdotversion=1.7
+	];
+	node [fillcolor="#ffe0a0",
+		label="\N",
+		shape=box,
+		style=filled
+	];
+	subgraph cluster_x {
+		graph [_draw_="c 7 -#000000 p 4 64 64 64 212.8 134 212.8 134 64 ",
+			_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 99 196.2 0 37.32 7 -cluster ",
+			bb="64,64,134,212.8",
+			label=cluster,
+			lheight=0.23,
+			lp="99,200.4",
+			lwidth=0.52
+		];
+		d	[_draw_="c 7 -#000000 C 7 -#ffe0a0 P 4 126 180 72 180 72 144 126 144 ",
+			_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 99 157.8 0 7 1 -d ",
+			height=0.5,
+			pos="99,162",
+			width=0.75];
+		e	[_draw_="c 7 -#000000 C 7 -#ffe0a0 P 4 126 108 72 108 72 72 126 72 ",
+			_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 99 85.8 0 6.21 1 -e ",
+			height=0.5,
+			pos="99,90",
+			width=0.75];
+		d -> e	[_draw_="S 6 -dotted c 7 -#000000 B 4 99 132.24 99 128.01 99 123.66 99 119.44 ",
+			_hdraw_="S 5 -solid c 7 -#000000 C 7 -#000000 P 3 102.5 119.62 99 109.62 95.5 119.62 ",
+			_tdraw_="S 5 -solid c 7 -#000000 C 7 -#000000 P 3 95.5 132.18 99 142.18 102.5 132.18 ",
+			dir=both,
+			pos="s,99,143.7 e,99,108.1 99,132.24 99,128.01 99,123.66 99,119.44",
+			style=dotted];
+	}
+	a	[_draw_="c 7 -#000000 C 7 -#ffe0a0 P 4 54 180 0 180 0 144 54 144 ",
+		_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 27 157.8 0 6.21 1 -a ",
+		height=0.5,
+		pos="27,162",
+		width=0.75];
+	b	[_draw_="c 7 -#000000 C 7 -#ffe0a0 P 4 54 108 0 108 0 72 54 72 ",
+		_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 27 85.8 0 7 1 -b ",
+		height=0.5,
+		pos="27,90",
+		width=0.75];
+	c	[_draw_="c 7 -#ff0000 p 4 27 36 0 18 27 0 54 18 ",
+		_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 27 13.8 0 6.21 1 -c ",
+		color=red,
+		height=0.5,
+		pos="27,18",
+		shape=diamond,
+		style="",
+		width=0.75];
+	a -> b	[_draw_="S 6 -dashed c 7 -#000000 B 4 27 143.7 27 136.41 27 127.73 27 119.54 ",
+		_hdraw_="S 5 -solid c 7 -#000000 C 7 -#000000 P 3 30.5 119.62 27 109.62 23.5 119.62 ",
+		pos="e,27,108.1 27,143.7 27,136.41 27,127.73 27,119.54",
+		style=dashed];
+	b -> c	[_draw_="S 15 -setlinewidth(2) c 7 -#0000ff B 4 27 71.7 27 64.52 27 55.99 27 47.9 ",
+		_hdraw_="S 15 -setlinewidth(2) S 5 -solid c 7 -#0000ff C 7 -#0000ff P 3 30.5 49.62 27 39.62 23.5 49.62 ",
+		color=blue,
+		pos="e,27,36.591 27,71.697 27,64.515 27,55.985 27,47.903",
+		style=bold];
+}

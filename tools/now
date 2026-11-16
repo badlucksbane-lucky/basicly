@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# desc: now {} - the current date and time
+# words: time date today clock day week month year hour now
+# mode: read
+cat >/dev/null
+date

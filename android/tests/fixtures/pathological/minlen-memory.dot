@@ -1,0 +1,1 @@
+digraph { a -> b [minlen=1000000] }

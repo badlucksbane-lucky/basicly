@@ -1,0 +1,34 @@
+diff --git a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
+index 3315120..37a6950 100644
+--- a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
++++ b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
+@@ -304,6 +304,7 @@ static std::string chat_add_and_format(const std::string &role, const std::strin
+  * - current assistant message being generated
+  */
+ static llama_pos stop_generation_position;
++static int last_user_prompt_tokens; // basicly: exposed for prompt tok/s
+ static std::string cached_token_chars;
+ static std::ostringstream assistant_ss;
+ 
+@@ -444,6 +445,7 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
+     }
+ 
+     // Update position
++    last_user_prompt_tokens = (int) user_tokens.size();
+     current_position += user_prompt_size;
+     stop_generation_position = current_position + user_prompt_size + n_predict;
+     return 0;
+@@ -543,6 +545,13 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_generateNextToken(
+ }
+ 
+ 
++// basicly: number of tokens the last processUserPrompt() decoded (chat-template wrapping included)
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_lastPromptTokenCount(JNIEnv * /*unused*/, jobject /*unused*/) {
++    return last_user_prompt_tokens;
++}
++
+ extern "C"
+ JNIEXPORT void JNICALL
+ Java_com_arm_aichat_internal_InferenceEngineImpl_unload(JNIEnv * /*unused*/, jobject /*unused*/) {

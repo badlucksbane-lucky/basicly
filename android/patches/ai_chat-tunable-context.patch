@@ -1,0 +1,191 @@
+basicly: the context size is set by the app (setContextSize, before prepare; default stays 8192), and
+chatTokenCount() tells how many tokens a conversation takes, so the app can trim its chat history to fit.
+
+--- a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
++++ b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
+@@ -30,6 +30,7 @@
+ 
+ constexpr int   DEFAULT_CONTEXT_SIZE    = 8192;
+ constexpr int   OVERFLOW_HEADROOM       = 4;
++static int      g_n_ctx                 = DEFAULT_CONTEXT_SIZE; // basicly: setContextSize(), used by the next prepare()
+ constexpr int   BATCH_SIZE              = 512;
+ constexpr float DEFAULT_SAMPLER_TEMP    = 0.3f;
+ 
+@@ -113,7 +114,7 @@
+ extern "C"
+ JNIEXPORT jint JNICALL
+ Java_com_arm_aichat_internal_InferenceEngineImpl_prepare(JNIEnv * /*env*/, jobject /*unused*/) {
+-    auto *context = init_context(g_model);
++    auto *context = init_context(g_model, g_n_ctx);
+     if (!context) { return 1; }
+     g_context = context;
+     g_batch = common_batch(context);
+@@ -338,7 +339,7 @@
+         LOGv("%s: Preparing a batch size of %d starting at: %d", __func__, cur_batch_size, i);
+ 
+         // Shift context if current batch cannot fit into the context
+-        if (start_pos + i + cur_batch_size >= DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM) {
++        if (start_pos + i + cur_batch_size >= g_n_ctx - OVERFLOW_HEADROOM) {
+             LOGw("%s: Current batch won't fit into context! Shifting...", __func__);
+             shift_context();
+         }
+@@ -392,7 +393,7 @@
+     }
+ 
+     // Handle context overflow
+-    const int max_batch_size = DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM;
++    const int max_batch_size = g_n_ctx - OVERFLOW_HEADROOM;
+     if ((int) system_tokens.size() > max_batch_size) {
+         LOGe("%s: System prompt too long for context! %d tokens, max: %d",
+              __func__, (int) system_tokens.size(), max_batch_size);
+@@ -441,7 +442,7 @@
+ 
+     // Ensure user prompt doesn't exceed the context size by truncating if necessary.
+     const int user_prompt_size = (int) user_tokens.size();
+-    const int max_batch_size = DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM;
++    const int max_batch_size = g_n_ctx - OVERFLOW_HEADROOM;
+     if (user_prompt_size > max_batch_size) {
+         const int skipped_tokens = user_prompt_size - max_batch_size;
+         user_tokens.resize(max_batch_size);
+@@ -502,7 +503,7 @@
+         jobject /*unused*/
+ ) {
+     // Infinite text generation via context shifting
+-    if (current_position >= DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM) {
++    if (current_position >= g_n_ctx - OVERFLOW_HEADROOM) {
+         LOGw("%s: Context full! Shifting...", __func__);
+         shift_context();
+         g_kv_tokens.clear(); // basicly: positions moved; the next processChat re-decodes from scratch
+@@ -579,6 +580,11 @@
+     g_batch = common_batch();
+     llama_free(g_context);
+     llama_model_free(g_model);
++    // basicly: no dangling pointers, so contextSize()/trainedContextSize()/chatTokenCount() are safe after unload
++    // and a later load() + prepare() (e.g. with another context size) starts clean
++    g_sampler = nullptr;
++    g_context = nullptr;
++    g_model = nullptr;
+ }
+ 
+ extern "C"
+@@ -620,25 +626,14 @@
+     return 0;
+ }
+ 
+-/**
+- * The whole conversation (roles[i], contents[i]: system, user, then assistant/user pairs) formatted by
+- * the model's chat template with the assistant generation prompt appended, then decoded. Tokens already
+- * in the KV cache from the previous call (same prefix) are reused; only the rest is decoded.
+- * Then generateNextToken() streams the reply, at most n_predict tokens.
+- * Returns 0; 1 bad arguments; 2 decode failed; 3 prompt + n_predict does not fit the context.
+- */
+-extern "C"
+-JNIEXPORT jint JNICALL
+-Java_com_arm_aichat_internal_InferenceEngineImpl_processChat(JNIEnv *env, jobject /*unused*/,
+-        jobjectArray jroles, jobjectArray jcontents, jint n_predict) {
+-    reset_short_term_states();
++// basicly (patches/ai_chat-tunable-context.patch): roles[i]/contents[i] -> chat messages; false on bad arguments
++static bool basicly_messages(JNIEnv *env, jobjectArray jroles, jobjectArray jcontents, std::vector<common_chat_msg> &msgs) {
+     const int n = jroles == nullptr ? 0 : env->GetArrayLength(jroles);
+-    if (n == 0 || jcontents == nullptr || env->GetArrayLength(jcontents) != n || n_predict <= 0) return 1;
+-    std::vector<common_chat_msg> msgs;
++    if (n == 0 || jcontents == nullptr || env->GetArrayLength(jcontents) != n) return false;
+     for (int i = 0; i < n; i++) {
+         auto jr = (jstring) env->GetObjectArrayElement(jroles, i);
+         auto jc = (jstring) env->GetObjectArrayElement(jcontents, i);
+-        if (jr == nullptr || jc == nullptr) return 1;
++        if (jr == nullptr || jc == nullptr) return false;
+         const char *r = env->GetStringUTFChars(jr, nullptr);
+         const char *c = env->GetStringUTFChars(jc, nullptr);
+         common_chat_msg m;
+@@ -650,8 +645,12 @@
+         env->DeleteLocalRef(jc);
+         msgs.push_back(m);
+     }
++    return true;
++}
+ 
+-    const bool has_chat_template = common_chat_templates_was_explicit(g_chat_templates.get());
++// basicly: the conversation through the model's chat template with the generation prompt, as processChat decodes it
++static std::string basicly_format_chat(const std::vector<common_chat_msg> &msgs, bool &has_chat_template) {
++    has_chat_template = common_chat_templates_was_explicit(g_chat_templates.get());
+     std::string prompt;
+     if (has_chat_template) {
+         common_chat_templates_inputs inputs;
+@@ -662,11 +661,32 @@
+     } else {
+         for (const auto &m: msgs) prompt += m.content + "\n";
+     }
++    return prompt;
++}
++
++/**
++ * The whole conversation (roles[i], contents[i]: system, user, then assistant/user pairs) formatted by
++ * the model's chat template with the assistant generation prompt appended, then decoded. Tokens already
++ * in the KV cache from the previous call (same prefix) are reused; only the rest is decoded.
++ * Then generateNextToken() streams the reply, at most n_predict tokens.
++ * Returns 0; 1 bad arguments; 2 decode failed; 3 prompt + n_predict does not fit the context.
++ */
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_processChat(JNIEnv *env, jobject /*unused*/,
++        jobjectArray jroles, jobjectArray jcontents, jint n_predict) {
++    reset_short_term_states();
++    const int n = jroles == nullptr ? 0 : env->GetArrayLength(jroles);
++    if (n_predict <= 0) return 1;
++    std::vector<common_chat_msg> msgs;
++    if (!basicly_messages(env, jroles, jcontents, msgs)) return 1;
++    bool has_chat_template;
++    const std::string prompt = basicly_format_chat(msgs, has_chat_template);
+     chat_msgs = msgs;
+     LOGi("%s: %d messages, formatted prompt:\n%s", __func__, n, prompt.c_str());
+ 
+     const auto tokens = common_tokenize(g_context, prompt, has_chat_template, has_chat_template);
+-    const int max_ctx = DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM;
++    const int max_ctx = g_n_ctx - OVERFLOW_HEADROOM;
+     if (tokens.empty()) return 1;
+     if ((int) tokens.size() + n_predict > max_ctx) {
+         LOGe("%s: prompt %d tokens + n_predict %d does not fit the context (%d)", __func__, (int) tokens.size(), n_predict, max_ctx);
+@@ -712,3 +732,42 @@
+ Java_com_arm_aichat_internal_InferenceEngineImpl_lastStopReason(JNIEnv * /*unused*/, jobject /*unused*/) {
+     return g_stop_reason;
+ }
++
++// ---- basicly: configurable context size + prompt token count (patches/ai_chat-tunable-context.patch)
++
++// the context size (tokens) the NEXT prepare() creates; 0 ok, 1 too small (< 256, kept unchanged)
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_setContextSize(JNIEnv * /*unused*/, jobject /*unused*/, jint n_ctx) {
++    if (n_ctx < 256) return 1;
++    g_n_ctx = n_ctx;
++    return 0;
++}
++
++// the context the loaded model was trained with (0 when no model is loaded)
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_trainedContextSize(JNIEnv * /*unused*/, jobject /*unused*/) {
++    return g_model ? llama_model_n_ctx_train(g_model) : 0;
++}
++
++// the context size of the current context (0 before prepare())
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_contextSize(JNIEnv * /*unused*/, jobject /*unused*/) {
++    return g_context ? (jint) llama_n_ctx(g_context) : 0;
++}
++
++// how many tokens processChat would put in the context for this conversation (chat template + generation
++// prompt included), without decoding anything; -1 on bad arguments or before prepare()
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_chatTokenCount(JNIEnv *env, jobject /*unused*/,
++        jobjectArray jroles, jobjectArray jcontents) {
++    if (!g_context) return -1;
++    std::vector<common_chat_msg> msgs;
++    if (!basicly_messages(env, jroles, jcontents, msgs)) return -1;
++    bool has_chat_template;
++    const std::string prompt = basicly_format_chat(msgs, has_chat_template);
++    return (jint) common_tokenize(g_context, prompt, has_chat_template, has_chat_template).size();
++}

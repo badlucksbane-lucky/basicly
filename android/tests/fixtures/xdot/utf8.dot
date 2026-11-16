@@ -1,0 +1,4 @@
+graph {
+  "café" -- "naïve"
+  "naïve" -- "日本"
+}

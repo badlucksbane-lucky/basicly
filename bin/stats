@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Summarises the logs: how many answers, how many followed the line format,
+# how many were declined, and timing.
+set -u
+HOME_DIR="${BASICLY_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+LOG_DIR="${BASICLY_LOG_DIR:-$HOME_DIR/log}"
+shopt -s nullglob
+files=("$LOG_DIR"/*.log)
+[ "${#files[@]}" -eq 0 ] && { echo "no logs yet in $LOG_DIR"; exit 0; }
+
+awk '
+/^== / { asked++ }
+/^STAT declined=1/ { declined++ }
+/^STAT lines=/ {
+  for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+  if (v["lines"] + 0 == 0) { empty++; next }
+  answered++
+  if (v["bad"] + 0 == 0) ok++
+  if (v["gfx_bad"] + 0 > 0) gfxbad++
+  secs += v["secs"]; if (v["first"] != "-") { first += v["first"]; nfirst++ }
+}
+END {
+  printf "questions asked:        %d\n", asked
+  printf "declined (no match):    %d\n", declined
+  printf "answered by the model:  %d\n", answered
+  if (answered > 0) {
+    printf "followed line format:   %d of %d (%.0f%%)\n", ok, answered, 100 * ok / answered
+    printf "bad graphics:           %d\n", gfxbad
+    printf "average seconds:        %.1f\n", secs / answered
+    if (nfirst > 0) printf "average to first line:  %.1f s\n", first / nfirst
+  }
+  if (empty > 0) printf "no reply from model:    %d\n", empty
+}' "${files[@]}"

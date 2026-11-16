@@ -1,0 +1,5 @@
+digraph {
+  n6 [label="x\ly\rz\n", ordering=out, clusterrank=none, fontsize="1e9"];
+  n3:sw -> n6:n [minlen=-3, sides=100000];
+  n0 -> n0:nosuchport:zz -> n6:p1 [peripheries=-1];
+}

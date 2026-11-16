@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# desc: note_add {"text":"..."} - save a fact the user stated as a new library passage
+# words: remember save note store keep
+# mode: write
+# This tool changes the library, so bin/tool asks for confirmation first.
+text="$(jq -r '.text // ""')"
+[ -n "$text" ] || { echo "error: no text given"; exit 0; }
+lib="${BASICLY_LIBRARY:-$BASICLY_HOME/library}"
+id="note-$(date +%Y%m%d-%H%M%S)"
+printf 'source: user\ndate: %s\n\n%s\n' "$(date +%Y-%m-%d)" "$text" >"$lib/$id.txt"
+echo "saved as $id"

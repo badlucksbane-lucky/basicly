@@ -1,0 +1,5 @@
+digraph {
+  rankdir=LR
+  phone -> server [label="every 15 min"]
+  server -> tablet [label="hourly"]
+}

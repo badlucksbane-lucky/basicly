@@ -1,0 +1,4 @@
+digraph {
+  a [URL="http://example.com/a", href="https://example.com/b", tooltip="tip", target="_blank"]
+  a -> b [URL="http://example.com/e", edgehref="file:///etc/passwd"]
+}

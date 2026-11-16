@@ -1,0 +1,32 @@
+diff -ru a/lib/cgraph/scan.c b/lib/cgraph/scan.c
+--- a/lib/cgraph/scan.c
++++ b/lib/cgraph/scan.c
+@@ -2169,7 +2169,7 @@
+ 	struct yyguts_t * yyg = (struct yyguts_t*)yyscanner;
+ 	(void)yyg;
+ 	fprintf( stderr, "%s\n", msg );
+-	exit( YY_EXIT_FAILURE );
++	graphviz_exit( YY_EXIT_FAILURE ); /* basicly: never exit() (util/exit.h) */
+ }
+ 
+ /* Redefine yyless() so it works in section 3 code. */
+diff -ru a/lib/util/exit.h b/lib/util/exit.h
+--- a/lib/util/exit.h
++++ b/lib/util/exit.h
+@@ -20,7 +20,16 @@
+ #define NORETURN /* nothing */
+ #endif
+ 
++#ifdef BASICLY_GV
++// basicly (Android app): Graphviz runs inside an app process, which must never exit(). basicly_gv.c's
++// JNI entry point longjmps back out of the call and reports it as failed.
++NORETURN void basicly_gv_exit(int status);
++#endif
++
+ static inline NORETURN void graphviz_exit(int status) {
++#ifdef BASICLY_GV
++  basicly_gv_exit(status);
++#endif
+ #ifdef _WIN32
+   // workaround for https://gitlab.com/graphviz/graphviz/-/issues/2178
+   fflush(stdout);

@@ -1,0 +1,4 @@
+source: document
+date: 2026-11-14
+
+Every output line starts with a channel code. S is a sentence for speech. T is exact text such as code, commands and sources. X is a tool call written as one JSON object. G is one line of a Graphviz DOT diagram.

@@ -1,0 +1,5 @@
+digraph {
+  a [style=filled, fillcolor="red:blue", gradientangle=90]
+  b [style=radial, fillcolor="white:green"]
+  a -> b
+}

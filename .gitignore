@@ -1,0 +1,4 @@
+log/
+out/
+# site-specific config (see local.env.example); never committed
+local.env

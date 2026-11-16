@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- basicly M4 (M3 + the G channel: Graphviz in an isolated ":gv" service process, see GvService). The model lives in the app's own external files dir (/sdcard/Android/data/com.basicly/files/models/),
+     which needs no permission. RECORD_AUDIO is for the mic button (SpeechRecognizer), asked at runtime. The
+     queries block makes the TextToSpeech engine and the speech recognizer service visible to the app (package
+     visibility, API 30+). minSdk/targetSdk are passed by build.sh to aapt2 (33 / 34). extractNativeLibs:
+     build.sh stores lib/ compressed with plain zip. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.basicly"
+    android:versionCode="8"
+    android:versionName="0.8-trial">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+    <application
+        android:label="basicly"
+        android:extractNativeLibs="true"
+        android:allowBackup="false"
+        android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- The headless entrypoint for adb (am start -n com.basicly/.HeadlessActivity ...): only a caller holding
+             DUMP may start it (the shell does; an ordinary app cannot), and it forwards the extras to MainActivity
+             from this app's own uid. MainActivity ignores headless/test extras from anyone else. Its own (empty)
+             task affinity keeps it out of MainActivity's task: a repeat `am start` would otherwise match that task's
+             root intent and be swallowed (brought to front, never delivered). -->
+        <activity
+            android:name=".HeadlessActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <!-- M4: Graphviz runs here, in its own isolated process (no app files, no network, its own uid), so a
+             model-written diagram that hangs or crashes the layout cannot touch the model's process. -->
+        <service
+            android:name=".GvService"
+            android:process=":gv"
+            android:isolatedProcess="true"
+            android:exported="false" />
+    </application>
+</manifest>

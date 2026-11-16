@@ -1,0 +1,42 @@
+digraph G {
+  graph [ratio=fill]
+  node [taillabel="t"]
+  n0 [label="<>", dpi=0, margin=-10, nodesep="1e30"];
+  n1;
+  n2;
+  n3;
+  n4;
+  n5;
+  n6;
+  n7;
+  n8 [label="<p1> a|<p2> b", ranksep=0.01];
+  n9 [label="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"];
+  n10 [label="line1
+line2", rankdir=BT, pos="1,2!", remincross=true];
+  n11 [label="line1
+line2", fontsize="1e9", dpi=0, label="\l\r\n"];
+  n11:p1 -> n2:nosuchport:zz;
+  n9:p1:ne -> n4:p1;
+  n11:nosuchport:zz -> n1:nosuchport:zz [xlabel="x"];
+  n9:sw -> n2 [height=-1, constraint=false, pad="1e9"];
+  n0:sw -> n5;
+  n8 -> n5:nosuchport:zz -> n2;
+  n2:n -> n2 -> n6 [concentrate=true, label="\N\G\E\T\H\L", newrank=true];
+  n9 -> n6:n;
+  n10:sw -> n11:n -> n10 [esep="1e9"];
+  n10 -> n2 -> n10 [splines=false];
+  n7:sw -> n11:n -> n9 [dpi=0];
+  n7:p1:ne -> n4:n -> n6 [ordering=out];
+  n0:sw -> n6:p1 -> n11 [dir=both];
+  n11:nosuchport:zz -> n6:p1 -> n4:p1;
+  n6:nosuchport:zz -> n4:p1;
+  n11:p1 -> n4:nosuchport:zz;
+  n7:n -> n10:p1:ne -> n6;
+  n1:p1 -> n0:sw [headlabel="h", nodesep="1e30"];
+  n6 -> n5;
+  n7 -> n11:p1 -> n0;
+  n4:p1 -> n6:sw [style="filled,dashed,bold,invis,setlinewidth(1e9)", layer="b"];
+  n9:nosuchport:zz -> n11:sw [skew="1e9", ordering=in];
+  n6:p1:ne -> n10:n;
+  { rank=same; n5; n9 }
+}

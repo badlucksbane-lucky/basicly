@@ -1,0 +1,52 @@
+basicly: Qwen3-style hybrid thinking templates run in non-thinking mode: an empty think block after the
+generation prompt (what the template itself does for enable_thinking=false); thinkingOff() reports it.
+
+--- a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
++++ b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
+@@ -648,16 +648,33 @@
+     return true;
+ }
+ 
++// basicly (patches/ai_chat-unthinking-prompt.patch): whether the last formatted prompt ended with the empty think block
++static bool g_thinking_off;
++
++// basicly: a hybrid thinking template (Qwen3: `enable_thinking` + `<think>`). The legacy (non-jinja) formatter has no
++// enable_thinking switch, so non-thinking mode is applied the way Qwen3's own template does for enable_thinking=false:
++// an empty "<think>\n\n</think>\n\n" right after the assistant generation prompt. The model then answers directly and
++// no think block is ever generated (so none reaches the grammar or the line router). Other templates are unchanged.
++static bool basicly_template_thinks() {
++    const std::string src = common_chat_templates_source(g_chat_templates.get());
++    return src.find("enable_thinking") != std::string::npos && src.find("<think>") != std::string::npos;
++}
++
+ // basicly: the conversation through the model's chat template with the generation prompt, as processChat decodes it
+ static std::string basicly_format_chat(const std::vector<common_chat_msg> &msgs, bool &has_chat_template) {
+     has_chat_template = common_chat_templates_was_explicit(g_chat_templates.get());
+     std::string prompt;
++    g_thinking_off = false;
+     if (has_chat_template) {
+         common_chat_templates_inputs inputs;
+         inputs.messages = msgs;
+         inputs.use_jinja = false;
+         inputs.add_generation_prompt = true;
+         prompt = common_chat_templates_apply(g_chat_templates.get(), inputs).prompt.str();
++        if (basicly_template_thinks()) {
++            prompt += "<think>\n\n</think>\n\n";
++            g_thinking_off = true;
++        }
+     } else {
+         for (const auto &m: msgs) prompt += m.content + "\n";
+     }
+@@ -771,3 +788,12 @@
+     const std::string prompt = basicly_format_chat(msgs, has_chat_template);
+     return (jint) common_tokenize(g_context, prompt, has_chat_template, has_chat_template).size();
+ }
++
++// ---- basicly: non-thinking mode for hybrid thinking templates (patches/ai_chat-unthinking-prompt.patch)
++
++// 1 when the last processChat()/chatTokenCount() prompt ended with the empty think block (Qwen3), else 0
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_thinkingOff(JNIEnv * /*unused*/, jobject /*unused*/) {
++    return g_thinking_off ? 1 : 0;
++}

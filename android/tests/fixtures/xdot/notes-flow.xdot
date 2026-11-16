@@ -1,0 +1,35 @@
+digraph {
+	graph [_draw_="c 9 -#fffffe00 C 7 -#ffffff P 4 0 0 0 36 385.92 36 385.92 0 ",
+		bb="0,0,385.92,36",
+		rankdir=LR,
+		xdotversion=1.7
+	];
+	node [label="\N"];
+	phone	[_draw_="c 7 -#000000 e 34.64 18 34.64 18 ",
+		_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 34.64 13.8 0 34.21 5 -phone ",
+		height=0.5,
+		pos="34.637,18",
+		width=0.96213];
+	server	[_draw_="c 7 -#000000 e 213.77 18 34.63 18 ",
+		_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 213.77 13.8 0 34.2 6 -server ",
+		height=0.5,
+		pos="213.77,18",
+		width=0.96187];
+	tablet	[_draw_="c 7 -#000000 e 353.43 18 32.49 18 ",
+		_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 353.43 13.8 0 31.1 6 -tablet ",
+		height=0.5,
+		pos="353.43,18",
+		width=0.9024];
+	phone -> server	[_draw_="c 7 -#000000 B 4 69.37 18 97.23 18 137.02 18 167.63 18 ",
+		_hdraw_="S 5 -solid c 7 -#000000 C 7 -#000000 P 3 167.35 21.5 177.35 18 167.35 14.5 ",
+		_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 124.21 22.2 0 73.87 12 -every 15 min ",
+		label="every 15 min",
+		lp="124.21,26.4",
+		pos="e,178.86,18 69.371,18 97.23,18 137.02,18 167.63,18"];
+	server -> tablet	[_draw_="c 7 -#000000 B 4 248.8 18 267.08 18 289.81 18 309.32 18 ",
+		_hdraw_="S 5 -solid c 7 -#000000 C 7 -#000000 P 3 309.17 21.5 319.17 18 309.17 14.5 ",
+		_ldraw_="F 14 11 -Times-Roman c 7 -#000000 T 284.67 22.2 0 36.55 6 -hourly ",
+		label=hourly,
+		lp="284.67,26.4",
+		pos="e,320.68,18 248.8,18 267.08,18 289.81,18 309.32,18"];
+}

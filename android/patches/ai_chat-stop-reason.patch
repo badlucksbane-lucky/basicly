@@ -1,0 +1,62 @@
+basicly: lastStopReason(): why the last reply ended (EOG, n_predict, or still running / stopped by the caller).
+Replaces ai_chat-sampler-line-end-eog.patch: grammar/lines.gbnf now allows EOG right after a line's text.
+
+--- a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
++++ b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
+@@ -260,6 +260,13 @@
+ static llama_pos system_prompt_position;
+ static llama_pos current_position;
+ static llama_tokens g_kv_tokens; // basicly: the tokens held in the KV cache (seq 0), for prompt-prefix reuse
++enum {
++    BASICLY_STOP_NONE         = 0, // still generating, or stopped by the caller (an X line)
++    BASICLY_STOP_EOG          = 1, // EOG sampled (grammar/lines.gbnf allows it right after a line's text)
++    // 2 was "EOG in place of the last line's \n" (the removed ai_chat-sampler-line-end-eog.patch); unused
++    BASICLY_STOP_MAX_TOKENS   = 3, // n_predict reached
++};
++static int g_stop_reason; // basicly: why the last reply stopped, for lastStopReason()
+ 
+ static void reset_long_term_states(const bool clear_kv_cache = true) {
+     chat_msgs.clear();
+@@ -312,6 +319,7 @@
+ 
+ static void reset_short_term_states() {
+     stop_generation_position = 0;
++    g_stop_reason = BASICLY_STOP_NONE;
+     cached_token_chars.clear();
+     assistant_ss.str("");
+ }
+@@ -503,6 +511,7 @@
+     // Stop if reaching the marked position
+     if (current_position >= stop_generation_position) {
+         LOGw("%s: STOP: hitting stop position: %d", __func__, stop_generation_position);
++        g_stop_reason = BASICLY_STOP_MAX_TOKENS;
+         return nullptr;
+     }
+ 
+@@ -525,6 +534,7 @@
+     // Stop if next token is EOG
+     if (llama_vocab_is_eog(llama_model_get_vocab(g_model), new_token_id)) {
+         LOGd("id: %d,\tIS EOG!\nSTOP.", new_token_id);
++        g_stop_reason = BASICLY_STOP_EOG;
+         chat_add_and_format(ROLE_ASSISTANT, assistant_ss.str());
+         return nullptr;
+     }
+@@ -606,6 +616,7 @@
+     if (!s) return 1;
+     if (g_sampler) common_sampler_free(g_sampler);
+     g_sampler = s;
++    g_stop_reason = BASICLY_STOP_NONE;
+     return 0;
+ }
+ 
+@@ -694,3 +705,10 @@
+ Java_com_arm_aichat_internal_InferenceEngineImpl_lastPromptCachedTokens(JNIEnv * /*unused*/, jobject /*unused*/) {
+     return last_cached_prompt_tokens;
+ }
++
++// why the last reply stopped: 0 still running / stopped by the caller, 1 EOG, 3 n_predict reached
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_lastStopReason(JNIEnv * /*unused*/, jobject /*unused*/) {
++    return g_stop_reason;
++}

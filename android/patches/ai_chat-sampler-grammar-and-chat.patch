@@ -1,0 +1,154 @@
+--- a/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
++++ b/examples/llama.android/lib/src/main/cpp/ai_chat.cpp
+@@ -259,11 +259,13 @@
+ static std::vector<common_chat_msg> chat_msgs;
+ static llama_pos system_prompt_position;
+ static llama_pos current_position;
++static llama_tokens g_kv_tokens; // basicly: the tokens held in the KV cache (seq 0), for prompt-prefix reuse
+ 
+ static void reset_long_term_states(const bool clear_kv_cache = true) {
+     chat_msgs.clear();
+     system_prompt_position = 0;
+     current_position = 0;
++    g_kv_tokens.clear();
+ 
+     if (clear_kv_cache)
+         llama_memory_clear(llama_get_memory(g_context), false);
+@@ -495,6 +497,7 @@
+     if (current_position >= DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM) {
+         LOGw("%s: Context full! Shifting...", __func__);
+         shift_context();
++        g_kv_tokens.clear(); // basicly: positions moved; the next processChat re-decodes from scratch
+     }
+ 
+     // Stop if reaching the marked position
+@@ -517,6 +520,7 @@
+ 
+     // Update position
+     current_position++;
++    g_kv_tokens.push_back(new_token_id);
+ 
+     // Stop if next token is EOG
+     if (llama_vocab_is_eog(llama_model_get_vocab(g_model), new_token_id)) {
+@@ -572,3 +576,121 @@
+ Java_com_arm_aichat_internal_InferenceEngineImpl_shutdown(JNIEnv *, jobject /*unused*/) {
+     llama_backend_free();
+ }
++
++// ---- basicly: grammar-constrained sampler + whole-conversation prompt (patches/ai_chat-sampler-grammar-and-chat.patch)
++
++static int last_cached_prompt_tokens;
++
++/**
++ * Rebuild g_sampler: temperature `temp`, and GBNF `grammar` when non-null and non-empty (root rule
++ * "root"). Returns 0, or 1 when llama.cpp rejects the grammar (the previous sampler is then kept).
++ * A new sampler also means a fresh grammar state, so call it before every reply.
++ */
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_setSampler(JNIEnv *env, jobject /*unused*/, jstring jgrammar, jfloat temp) {
++    common_params_sampling sparams;
++    sparams.temp = temp;
++    if (jgrammar != nullptr) {
++        const char *g = env->GetStringUTFChars(jgrammar, nullptr);
++        std::string gs(g);
++        env->ReleaseStringUTFChars(jgrammar, g);
++        if (!gs.empty()) sparams.grammar = common_grammar(COMMON_GRAMMAR_TYPE_USER, gs);
++    }
++    common_sampler *s = nullptr;
++    try {
++        s = common_sampler_init(g_model, sparams);
++    } catch (const std::exception &e) {
++        LOGe("%s: %s", __func__, e.what());
++    }
++    if (!s) return 1;
++    if (g_sampler) common_sampler_free(g_sampler);
++    g_sampler = s;
++    return 0;
++}
++
++/**
++ * The whole conversation (roles[i], contents[i]: system, user, then assistant/user pairs) formatted by
++ * the model's chat template with the assistant generation prompt appended, then decoded. Tokens already
++ * in the KV cache from the previous call (same prefix) are reused; only the rest is decoded.
++ * Then generateNextToken() streams the reply, at most n_predict tokens.
++ * Returns 0; 1 bad arguments; 2 decode failed; 3 prompt + n_predict does not fit the context.
++ */
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_processChat(JNIEnv *env, jobject /*unused*/,
++        jobjectArray jroles, jobjectArray jcontents, jint n_predict) {
++    reset_short_term_states();
++    const int n = jroles == nullptr ? 0 : env->GetArrayLength(jroles);
++    if (n == 0 || jcontents == nullptr || env->GetArrayLength(jcontents) != n || n_predict <= 0) return 1;
++    std::vector<common_chat_msg> msgs;
++    for (int i = 0; i < n; i++) {
++        auto jr = (jstring) env->GetObjectArrayElement(jroles, i);
++        auto jc = (jstring) env->GetObjectArrayElement(jcontents, i);
++        if (jr == nullptr || jc == nullptr) return 1;
++        const char *r = env->GetStringUTFChars(jr, nullptr);
++        const char *c = env->GetStringUTFChars(jc, nullptr);
++        common_chat_msg m;
++        m.role = r;
++        m.content = c;
++        env->ReleaseStringUTFChars(jr, r);
++        env->ReleaseStringUTFChars(jc, c);
++        env->DeleteLocalRef(jr);
++        env->DeleteLocalRef(jc);
++        msgs.push_back(m);
++    }
++
++    const bool has_chat_template = common_chat_templates_was_explicit(g_chat_templates.get());
++    std::string prompt;
++    if (has_chat_template) {
++        common_chat_templates_inputs inputs;
++        inputs.messages = msgs;
++        inputs.use_jinja = false;
++        inputs.add_generation_prompt = true;
++        prompt = common_chat_templates_apply(g_chat_templates.get(), inputs).prompt.str();
++    } else {
++        for (const auto &m: msgs) prompt += m.content + "\n";
++    }
++    chat_msgs = msgs;
++    LOGi("%s: %d messages, formatted prompt:\n%s", __func__, n, prompt.c_str());
++
++    const auto tokens = common_tokenize(g_context, prompt, has_chat_template, has_chat_template);
++    const int max_ctx = DEFAULT_CONTEXT_SIZE - OVERFLOW_HEADROOM;
++    if (tokens.empty()) return 1;
++    if ((int) tokens.size() + n_predict > max_ctx) {
++        LOGe("%s: prompt %d tokens + n_predict %d does not fit the context (%d)", __func__, (int) tokens.size(), n_predict, max_ctx);
++        return 3;
++    }
++
++    // reuse the common prefix with what the KV cache already holds; always decode at least one token
++    size_t keep = 0;
++    while (keep < tokens.size() && keep < g_kv_tokens.size() && tokens[keep] == g_kv_tokens[keep]) keep++;
++    if (keep == tokens.size()) keep--;
++    if (!llama_memory_seq_rm(llama_get_memory(g_context), 0, (llama_pos) keep, -1)) {
++        llama_memory_clear(llama_get_memory(g_context), false);
++        keep = 0;
++    }
++    g_kv_tokens.assign(tokens.begin(), tokens.begin() + keep);
++    const llama_tokens rest(tokens.begin() + keep, tokens.end());
++    if (decode_tokens_in_batches(g_context, g_batch, rest, (llama_pos) keep, true)) {
++        LOGe("%s: llama_decode() failed!", __func__);
++        llama_memory_clear(llama_get_memory(g_context), false);
++        g_kv_tokens.clear();
++        current_position = 0;
++        return 2;
++    }
++    g_kv_tokens = tokens;
++    last_user_prompt_tokens = (int) rest.size();
++    last_cached_prompt_tokens = (int) keep;
++    system_prompt_position = 0;
++    current_position = (llama_pos) tokens.size();
++    stop_generation_position = current_position + n_predict;
++    return 0;
++}
++
++// tokens of the last processChat() prompt that were reused from the KV cache (not decoded again)
++extern "C"
++JNIEXPORT jint JNICALL
++Java_com_arm_aichat_internal_InferenceEngineImpl_lastPromptCachedTokens(JNIEnv * /*unused*/, jobject /*unused*/) {
++    return last_cached_prompt_tokens;
++}

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Reads a JSON array of chat messages on stdin and streams the reply text on
+# stdout. Talks to a llama.cpp llama-server (OpenAI-style chat endpoint).
+# Replace this file, or set BASICLY_MODEL_CMD, to use a different runner.
+set -u
+HOME_DIR="${BASICLY_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+URL="${BASICLY_URL:-http://127.0.0.1:8080/v1/chat/completions}"
+GRAMMAR="${BASICLY_GRAMMAR:-$HOME_DIR/grammar/lines.gbnf}"
+
+# The grammar forces every line to start with a channel code and stay ASCII.
+# Set BASICLY_NO_GRAMMAR=1 to measure how well the model follows the format
+# on its own. BASICLY_GRAMMAR=<file> sends a different grammar file (bin/ask
+# uses it for the rounds after a tool result, see there).
+body="$(jq -c --rawfile g "$GRAMMAR" --argjson n "${BASICLY_MAX_TOKENS:-512}" '
+  {messages: ., stream: true, max_tokens: $n, temperature: 0.2, cache_prompt: true}
+  + (if (env.BASICLY_NO_GRAMMAR // "") != "" then {} else {grammar: $g} end)')"
+
+curl -sN --fail -H 'Content-Type: application/json' -d "$body" "$URL" \
+  | sed -u -n 's/^data: //p' \
+  | grep --line-buffered -v '^\[DONE\]' \
+  | jq --unbuffered -rj '.choices[0].delta.content // empty'

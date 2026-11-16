@@ -1,0 +1,4 @@
+source: document
+date: 2026-11-14
+
+Each passage is one text file in the library folder. The header gives the source and the date, then a blank line, then the text. The source is user, document, teacher or model. Passages with the source model are never used as facts.

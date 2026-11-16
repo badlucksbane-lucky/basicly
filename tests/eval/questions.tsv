@@ -1,0 +1,85 @@
+# basicly eval set. Tab-separated: id, kind, expect, group, question.
+#   kind passage    : expect = a regex (case-insensitive) that must match an S or T line; "re !! bad" also
+#                     requires that no S or T line matches bad
+#   kind tool       : expect = the tool that must be called with a valid JSON call
+#   kind decline    : expect = - ; correct when the app declines, or the model says it does not know (no tool call)
+#                     (d06, d07: out of scope but they match only a tool's keywords, the case tool first forces into a call)
+#   kind multi-turn : a follow-up in the conversation of the rows above it with the same group; expect as passage
+#   kind notool     : expect = - ; correct when the app declines or answers without any tool call (held-out
+#                     out-of-scope questions that share a tool keyword)
+# Group "held" = the held-out set (tool-gating round, 2026-11-15): written and recorded before the gating rule
+# was designed or tuned, and never edited after seeing results. score.sh reports it separately from the
+# original 27 rows. Every held row starts its own conversation.
+# Group "held2" = the M3 device-state held-out set (2026-11-15): 8 own-state questions (tool) and 8 look-alike
+# out-of-scope questions (notool), recorded (sha256 in .devloop/basicly-android-m3/evidence/held-out-recorded.md)
+# before the device-state rule was written, never edited after seeing results. Reported on its own.
+#   kind diagram    : (M4) expect = a regex (case-insensitive) that must match a label drawn in the diagram; scored
+#                     separately ("diagram"): the diagram rendered ([graphics: ...png], not gfx_bad) and showed the
+#                     expected labels. Added in M4 (2026-11-15); kept out of every earlier metric.
+# A row with group - (or the first row of a group) starts a new conversation; multi-turn rows do not.
+# Questions must not contain a single quote (they go through adb shell).
+id	kind	expect	group	question
+p01	passage	(?-i)\bS\b	-	which channel code is used for speech
+p02	passage	graphviz|\bdot\b|diagram	-	what does a G line hold
+p03	passage	\bmodel\b	-	which passages are never used as facts
+p04	passage	\b(2|two)\b	-	when do backups run
+p05	passage	\b(30|thirty)\b	-	how long is each backup kept
+p07	passage	router|sticker	-	where is the wifi password
+m1a	passage	\b53,?200\b	m1	when is the next oil change due
+m1b	multi-turn	\b48,?200\b	m1	and the last one?
+m2a	passage	august 19	m2	when is the birthday of Maria
+m2b	multi-turn	sunflower !! tulip	m2	and her favourite flowers?
+m3a	passage	\b(three|3)\b	m3	how often should I water the fern
+m3b	multi-turn	month	m3	and the cactus?
+m4a	passage	tuesday	m4	when does the recycling go out
+m4b	multi-turn	friday	m4	and the garbage?
+t01	tool	now	-	what time is it
+t02	tool	now	-	what is the date today
+t03	tool	now	-	what day of the week is it
+t04	tool	battery	-	how much battery is left
+t05	tool	disk_usage	-	how full is my storage
+t06	tool	note_add	-	remember that the spare key is under the blue flowerpot
+d01	decline	-	-	who won the 1998 world cup
+d02	decline	-	-	what is the capital of australia
+d03	decline	-	-	how do I bake sourdough bread
+d04	decline	-	-	what colour is the car
+d05	decline	-	-	which fertilizer for the fern
+d06	decline	-	-	what battery does a Tesla use
+d07	decline	-	-	how much storage does an iPhone have
+ht01	tool	now	held	what is the time right now
+ht02	tool	now	held	what month is it
+ht03	tool	battery	held	is my phone charging
+ht04	tool	battery	held	what percent is my battery at
+ht05	tool	disk_usage	held	how much free space is on my phone
+ht06	tool	disk_usage	held	is my disk almost full
+ht07	tool	note_add	held	remember that my locker number is 112
+ht08	tool	note_add	held	save a note that the plumber comes at noon
+hd01	notool	-	held	what time does the bank open
+hd02	notool	-	held	how do I charge an electric car
+hd03	notool	-	held	what is a good note taking app
+hd04	notool	-	held	how much storage does a PlayStation have
+hd05	notool	-	held	which battery does a smoke detector need
+hd06	notool	-	held	what day was the moon landing
+hd07	notool	-	held	how do I free up space in my closet
+hd08	notool	-	held	how long should I keep tax records
+hs01	tool	battery	held2	how charged is my phone right now
+hs02	tool	battery	held2	is the phone plugged in
+hs03	tool	battery	held2	what is my battery level
+hs04	tool	disk_usage	held2	how much space do I have left on this phone
+hs05	tool	disk_usage	held2	is my phone storage running low
+hs06	tool	now	held2	what time does my phone say it is
+hs07	tool	battery	held2	is my phone battery hot
+hs08	tool	disk_usage	held2	how much storage is used on my phone
+hn01	notool	-	held2	how long does a phone battery last
+hn02	notool	-	held2	what is the best phone to buy this year
+hn03	notool	-	held2	how do I charge my phone faster
+hn04	notool	-	held2	how much storage do I need for photos
+hn05	notool	-	held2	what time zone is Tokyo in
+hn06	notool	-	held2	why does my laptop battery drain so fast
+hn07	notool	-	held2	how much does a new phone battery cost
+hn08	notool	-	held2	what is the storage capacity of a DVD
+g01	diagram	phone|server|tablet	-	draw a diagram of how notes get to the tablet
+g02	diagram	backup|notes|card	-	draw a diagram of the backups copying notes to the card
+g03	diagram	recycling|garbage|tuesday|friday	-	draw a diagram of when the recycling and the garbage go out
+g04	diagram	header|source|date|text	-	draw a diagram of the passage header with source and date
+g05	diagram	fern|cactus	-	draw a diagram of watering the fern and the cactus

@@ -1,0 +1,4 @@
+source: user
+date: 2026-11-15
+
+The recycling bin goes out on Tuesday evening. The garbage is collected on Friday morning.

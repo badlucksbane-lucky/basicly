@@ -1,0 +1,4 @@
+source: document
+date: 2026-11-15
+
+Backups run every night at 2 AM. Each backup copies the notes folder to the SD card and is kept for 30 days.

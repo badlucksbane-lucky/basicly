@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Keyword search. Prints "score<TAB>id" lines, best first.
+#   bin/search "question"        search library/*.txt (passages)
+#   bin/search -t "question"     search tools/* (their "# desc:" and "# words:" lines)
+#   bin/search -f "question"     the tools of -t (same top N, same order) that tool first FORCES:
+#                                1. the tool explains at least two thirds of the question's terms
+#                                   (3 * score >= 2 * terms). A tool whose call takes free text (its desc
+#                                   shows "...", i.e. note_add) explains every term when the question's
+#                                   first term is one of its "# words:" ("remember that ...": the rest is
+#                                   the text);
+#                                   Or the device-state rule (M3): the question is about the phone's own
+#                                   state (its words contain my/this + phone|device|battery|storage|disk
+#                                   or the + phone|device, and no "how do i", "how can i", "how should i",
+#                                   "how to", "should i") and this is a "# mode: read" tool with the most
+#                                   evidence (question terms it matches, not counting the generic words
+#                                   phone device now right currently), at least 1; ties: all of them;
+#                                   Never for an instruction ("how do i", "how can i", "how should i",
+#                                   "how to", "should i" in the question's words), by either rule;
+#                                2. and it matches more terms than the best passage (no passage = 0).
+# Passages whose source is "model" are skipped: the model's own answers are
+# never used as facts.
+set -u
+HOME_DIR="${BASICLY_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+mode="library"
+first=0
+if [ "${1:-}" = "-t" ]; then mode="tools"; shift
+elif [ "${1:-}" = "-f" ]; then mode="tools"; first=1; shift; fi
+query="$*"
+pbest=0
+if [ "$first" = 1 ]; then
+  pbest="$("${BASH_SOURCE[0]}" "$query" | head -n 1 | cut -f1)"; pbest="${pbest:-0}"
+fi
+
+shopt -s nullglob
+if [ "$mode" = "tools" ]; then
+  files=("$HOME_DIR"/tools/*)
+  min="${BASICLY_MIN_TOOL_SCORE:-1}"
+else
+  files=("${BASICLY_LIBRARY:-$HOME_DIR/library}"/*.txt)
+  min="${BASICLY_MIN_SCORE:-}"
+fi
+[ "${#files[@]}" -eq 0 ] && exit 0
+
+awk -v q="$query" -v mode="$mode" -v min="$min" '
+BEGIN {
+  nstop = split("the and for are was were with that this from have has had not but you your what which who how why when where does did can could should would will its into about than then them they there their our out any all one use used get", s, " ")
+  for (i = 1; i <= nstop; i++) stop[s[i]] = 1
+  q = tolower(q); gsub(/[^a-z0-9]+/, " ", q)
+  n = split(q, w, " "); nterms = 0
+  for (i = 1; i <= n; i++) if (length(w[i]) > 2 && !(w[i] in stop) && !(w[i] in terms)) { terms[w[i]] = 1; nterms++; if (nterms == 1) firstterm = w[i] }
+  if (nterms == 0) exit
+  if (min == "") min = (nterms <= 2) ? 1 : 2
+  # device-state rule: a device reference and not an instruction (Search.ownState in the app)
+  padded = " "; for (i = 1; i <= n; i++) padded = padded w[i] " "
+  own = 0
+  for (i = 1; i < n; i++) {
+    if ((w[i] == "my" || w[i] == "this") && w[i + 1] ~ /^(phone|device|battery|storage|disk)$/) own = 1
+    if (w[i] == "the" && w[i + 1] ~ /^(phone|device)$/) own = 1
+  }
+  instr = (index(padded, " how do i ") || index(padded, " how can i ") || index(padded, " how should i ") || index(padded, " how to ") || index(padded, " should i ")) ? 1 : 0
+  if (instr) own = 0
+  ng = split("phone device now right currently", gw, " "); for (i = 1; i <= ng; i++) generic[gw[i]] = 1
+  nt = 0; maxev = 0
+}
+function flush(   t, score, cov, ev) {
+  if (fname == "" || src == "model") return
+  score = 0; body = " " body " "
+  for (t in terms) if (index(body, " " t " ")) score++
+  if (score < min) return
+  if (mode != "tools") { print score "\t" id; return }
+  # coverage (for -f): the share of the query terms this tool explains
+  cov = score
+  if (free && index(" " words " ", " " firstterm " ")) cov = nterms
+  # evidence (device-state rule): matched terms that are not generic words, read tools only
+  ev = 0
+  if (own && tmode == "read") for (t in terms) if (!(t in generic) && index(body, " " t " ")) ev++
+  nt++; tl[nt] = score "\t" id; tf[nt] = (3 * cov >= 2 * nterms) ? 1 : 0; te[nt] = ev
+  if (ev > maxev) maxev = ev
+}
+FNR == 1 {
+  flush()
+  fname = FILENAME; id = FILENAME; sub(/.*\//, "", id); sub(/\.txt$/, "", id)
+  body = ""; src = ""; inhead = (mode == "library"); words = ""; free = 0; tmode = ""; hasmode = 0
+}
+mode == "tools" {
+  if ($0 ~ /^# (desc|words):/) { line = tolower($0); gsub(/[^a-z0-9]+/, " ", line); body = body " " line }
+  if ($0 ~ /^# desc:/ && index($0, "\"...\"")) free = 1
+  if ($0 ~ /^# words:/) { line = $0; sub(/^# words:/, "", line); line = tolower(line); gsub(/[^a-z0-9]+/, " ", line); words = words " " line }
+  if ($0 ~ /^# mode:/ && !hasmode) { tmode = $0; sub(/^# mode:[ \t]*/, "", tmode); hasmode = 1 }
+  next
+}
+inhead && /^[ \t]*$/ { inhead = 0; next }
+inhead {
+  if (tolower($0) ~ /^source:/) { src = tolower($0); sub(/^source:[ \t]*/, "", src); sub(/[ \t]+$/, "", src) }
+  next
+}
+{ line = tolower($0); gsub(/[^a-z0-9]+/, " ", line); body = body " " line }
+END {
+  if (nterms > 0) flush()
+  for (k = 1; k <= nt; k++) print tl[k] "\t" ((!instr && (tf[k] || (te[k] >= 1 && te[k] == maxev))) ? 1 : 0)
+}
+' "${files[@]}" | sort -k1,1nr -k2,2 | head -n "${BASICLY_TOP:-3}" | awk -F '\t' -v first="$first" -v pbest="$pbest" -v OFS='\t' '!first || ($3 == 1 && $1 > pbest + 0) { print $1, $2 }'

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# desc: disk_usage {"path":"~"} - used and free space for a folder
+# words: disk storage space full free used capacity left phone
+# mode: read
+p="$(jq -r '.path // "~"')"
+p="${p/#\~/$HOME}"
+df -h -- "$p" 2>&1 | tail -n 1

@@ -1,0 +1,37 @@
+diff -ru a/plugin/core/gvrender_core_dot.c b/plugin/core/gvrender_core_dot.c
+--- a/plugin/core/gvrender_core_dot.c
++++ b/plugin/core/gvrender_core_dot.c
+@@ -251,18 +251,26 @@
+ {
+     Agedge_t* e = job->obj->u.e; 
+ 
++    // basicly: dot_begin_graph declares _tdraw_/_hdraw_/_ldraw_/_tldraw_/_hldraw_ only when the graph seems to
++    // need them (s_arrows, e_arrows, GD_has_labels), but odd input (e.g. minlen=-3 with ports and a 1e9
++    // fontsize) can still produce ops for one that was not declared: agxset(e, NULL, ...) then crashed.
++    // Set an attribute only when it exists; the buffer is emptied either way (agxbuse).
++#define BASICLY_XSET(sym, k) do { const char *s_ = agxbuse(xbufs[k]); if (sym) agxset(e, sym, s_); } while (0)
+     if (agxblen(xbufs[EMIT_EDRAW]))
+-	agxset(e, xd->e_draw, agxbuse(xbufs[EMIT_EDRAW]));
++	BASICLY_XSET(xd->e_draw, EMIT_EDRAW);
+     if (agxblen(xbufs[EMIT_TDRAW]))
+-	agxset(e, xd->t_draw, agxbuse(xbufs[EMIT_TDRAW]));
++	BASICLY_XSET(xd->t_draw, EMIT_TDRAW);
+     if (agxblen(xbufs[EMIT_HDRAW]))
+-	agxset(e, xd->h_draw, agxbuse(xbufs[EMIT_HDRAW]));
+-    if (agxblen(xbufs[EMIT_ELABEL]))
+-	put_escaping_backslashes(&e->base, xd->e_l_draw, agxbuse(xbufs[EMIT_ELABEL]));
++	BASICLY_XSET(xd->h_draw, EMIT_HDRAW);
++    if (agxblen(xbufs[EMIT_ELABEL])) {
++	const char *s_ = agxbuse(xbufs[EMIT_ELABEL]);
++	if (xd->e_l_draw) put_escaping_backslashes(&e->base, xd->e_l_draw, s_);
++    }
+     if (agxblen(xbufs[EMIT_TLABEL]))
+-	agxset(e, xd->tl_draw, agxbuse(xbufs[EMIT_TLABEL]));
++	BASICLY_XSET(xd->tl_draw, EMIT_TLABEL);
+     if (agxblen(xbufs[EMIT_HLABEL]))
+-	agxset(e, xd->hl_draw, agxbuse(xbufs[EMIT_HLABEL]));
++	BASICLY_XSET(xd->hl_draw, EMIT_HLABEL);
++#undef BASICLY_XSET
+     penwidth[EMIT_EDRAW] = 1;
+     penwidth[EMIT_ELABEL] = 1;
+     penwidth[EMIT_TDRAW] = 1;

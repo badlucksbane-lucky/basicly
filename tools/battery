@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# desc: battery {} - battery level and charging state of the phone
+# words: battery charge charging charged power level percent left plugged
+# mode: read
+cat >/dev/null
+if command -v termux-battery-status >/dev/null 2>&1; then
+  termux-battery-status | jq -c '{percentage, status, temperature}'
+else
+  echo "unavailable: Termux:API is not installed"
+fi

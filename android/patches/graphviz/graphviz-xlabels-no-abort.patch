@@ -1,0 +1,27 @@
+diff -ru a/lib/label/xlabels.c b/lib/label/xlabels.c
+--- a/lib/label/xlabels.c
++++ b/lib/label/xlabels.c
+@@ -162,7 +162,9 @@
+ static bool lblenclosing(object_t *objp, object_t *objp1) {
+   xlabel_t *xlp = objp->lbl;
+ 
+-  assert(objp1->sz.x == 0 && objp1->sz.y == 0);
++  // basicly: the caller (xladjust) passes every object that is not 2-D, so one side may be 0 and the other
++  // not (an edge label made only of empty lines: "\n"). The test below is a point test at objp1->pos and
++  // is fine for those too; the assertion aborted the process instead.
+ 
+   if (!xlp)
+     return false;
+@@ -510,9 +512,9 @@
+                      (hp->d.rect.boundary[2] - hp->d.rect.boundary[0]) / 2;
+     const double y = hp->d.rect.boundary[1] +
+                      (hp->d.rect.boundary[3] - hp->d.rect.boundary[1]) / 2;
+-    assert(x >= INT_MIN && x <= INT_MAX);
+-    assert(y >= INT_MIN && y <= INT_MAX);
+-    const point pi = {.x = (int)x, .y = (int)y};
++    // basicly: huge sizes (width=1e9, fontsize=1e9 ...) put centres outside int; the key is only a
++    // Hilbert-curve sort order, so clamp instead of asserting (abort) or converting out of range (UB).
++    const point pi = {.x = (int)fmax(INT_MIN, fmin(INT_MAX, x)), .y = (int)fmax(INT_MIN, fmin(INT_MAX, y))};
+ 
+     hp->key = hd_hil_s_from_xy(pi, order);
+ 

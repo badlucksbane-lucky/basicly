@@ -1,0 +1,1 @@
+digraph { a -> b [label="\n"]; c -> d [xlabel="x"]; }
