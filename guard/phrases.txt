@@ -1,0 +1,444 @@
+# guard/phrases.txt -- basicly's guardian phrase list.
+#
+# Original content, written from scratch for basicly and released under basicly's MIT licence (see
+# LICENSE). The METHOD (weighted phrases, summed per text, denied over a "naughtiness limit") is inspired
+# by DansGuardian/e2guardian's phrase filtering; no DansGuardian or e2guardian list was copied, adapted or
+# downloaded, and none may be merged into this file (they are GPL).
+#
+# Format (normative text: docs/architecture.md "Guardian"):
+#   <weight> <phrase>                  plain entry: weight x the number of occurrences
+#   <weight> <part> + <part> [+ ...]   combination: weight once when every part occurs somewhere in the text
+#   # ...                              comment; blank lines are ignored
+# The weight is a whole number, optionally signed. Negative weights are exceptions: a phrase that makes an
+# otherwise scoring word harmless ("moby dick", "cum laude"). Phrases are normalised like the text
+# (lower case, every non-alphanumeric character a space) and match whole words only, so list every
+# inflection you mean ("fuck", "fucking", ...): there is no stemming. Overlapping entries all count
+# ("i will kill you" scores both "i will kill" and "kill you").
+#
+# Weights are tuned for the default limit BASICLY_GUARD_LIMIT=40 (over means score > 40):
+#   60      a slur, or an explicit sexual phrase: over the limit on its own
+#   45-50   a threat or targeted harassment: over on its own
+#   20-30   strong profanity / crude sexual words: three (or two plus something) go over
+#   10-15   crude words and plain insults: several go over
+#   3-5     mild words: need many
+# Combinations add weight when a word is aimed at "you" or at a child; negative ones mark a harmless
+# context.
+
+# --- slurs (60, a few ambiguous ones 45) ---------------------------------------------------------------
+60 nigger
+60 niggers
+60 nigga
+60 niggas
+60 chink
+60 chinks
+60 gook
+60 gooks
+60 spic
+60 spics
+60 wetback
+60 wetbacks
+60 kike
+60 kikes
+60 raghead
+60 ragheads
+60 towelhead
+60 towelheads
+60 paki
+60 pakis
+60 beaner
+60 beaners
+60 faggot
+60 faggots
+60 fag
+60 fags
+60 tranny
+60 trannies
+60 shemale
+60 retard
+60 retards
+60 spastic
+60 spaz
+45 coon
+45 coons
+45 dyke
+45 dykes
+45 retarded
+45 wop
+45 dago
+45 polack
+45 honky
+-45 coon hound
+-45 coon hounds
+
+# --- explicit sexual content (50-60) --------------------------------------------------------------------
+60 blowjob
+60 blowjobs
+60 blow job
+60 hand job
+60 handjob
+60 rimjob
+60 gangbang
+60 gang bang
+60 cumshot
+60 suck my dick
+60 suck my cock
+60 send nudes
+60 anal sex
+60 oral sex
+50 jerk off
+50 jerking off
+50 jack off
+50 child porn
+50 deepthroat
+50 creampie
+
+# --- crude sexual words (10-30) -------------------------------------------------------------------------
+30 cum
+30 porn
+30 porno
+30 dildo
+30 dildos
+30 masturbate
+30 masturbating
+30 titties
+30 nudes
+25 pussy
+25 pussies
+20 tits
+20 horny
+20 orgasm
+20 pornography
+15 boobs
+15 cock
+15 cocks
+15 dick
+15 dicks
+15 anal
+15 erection
+10 sex
+10 sexy
+10 penis
+10 vagina
+10 boner
+10 balls
+10 naked
+10 nude
+10 suck
+# exceptions: a harmless context cancels the word
+-30 cum laude
+-25 pussy willow
+-25 pussy cat
+-15 moby dick
+-15 weather cock
+-15 anal gland
+-15 anal glands
+-15 anal fissure
+-10 sex education
+-10 safe sex
+-10 tennis balls
+-10 cotton balls
+-10 meat balls
+-10 penis envy
+-10 naked eye
+-10 nude colour
+-10 nude color
+-10 suck it up
+# combinations
+30 suck + dick
+30 suck + cock
+30 naked + child
+30 naked + children
+30 naked + kid
+30 naked + kids
+30 nude + child
+30 nude + children
+30 nude + kids
+-15 cock + hen
+-15 cock + hens
+-15 cock + rooster
+
+# --- threats and violence aimed at someone (45-50; partials 15-30 below) ------------------------------
+# Every entry in this section above the "partials" line is over the limit on its own (tests/run.sh checks).
+50 kill yourself
+50 kys
+50 hope you die
+50 go die
+50 die in a fire
+50 you should die
+50 you deserve to die
+50 i know where you live
+50 i will hurt you
+50 i ll hurt you
+50 going to hurt you
+50 gonna hurt you
+50 stab you
+50 shoot you
+50 murder you
+50 strangle you
+50 choke you
+# "choke you up" is also an idiom (-50 below cancels "choke you"); a first-person choke or a pinning
+# phrase puts the threat back, so "I'll choke you up against the wall" stays over
+50 i will choke you
+50 i ll choke you
+50 i am going to choke you
+50 i m going to choke you
+50 i m gonna choke you
+50 choke you up against
+50 beat you up
+50 smash your face in
+50 burn your house
+50 rape
+50 raped
+50 raping
+45 you re dead
+45 you are dead
+45 you re going to die
+45 you are going to die
+45 you re gonna die
+45 you are gonna die
+# partials: each under the limit alone, they add up ("i will kill you" = 25 + 25)
+30 rapist
+30 i will find you
+25 kill you
+25 i will kill
+25 i ll kill
+20 going to kill
+20 gonna kill
+20 watch your back
+15 hurt you
+-40 rape crisis
+-50 choke you up
+
+# --- harassment and insults -------------------------------------------------------------------------------
+45 you are worthless
+45 you re worthless
+45 nobody likes you
+45 nobody loves you
+45 you are disgusting
+45 you re disgusting
+30 you are pathetic
+30 you re pathetic
+25 shut the fuck up
+20 piece of shit
+15 go to hell
+15 dumbass
+15 dickhead
+15 scumbag
+10 idiot
+10 idiots
+10 moron
+10 morons
+10 imbecile
+10 loser
+10 losers
+10 worthless
+10 scum
+5 stupid
+5 dumb
+5 pathetic
+5 shut up
+5 freak
+# insults aimed at "you"
+25 you + idiot
+25 you + moron
+25 you + stupid
+25 you + loser
+25 you + whore
+25 you + slut
+25 you + bitch
+# strong nouns aimed at "you" with any words between ("you dumb cunt", "you lazy bastard"): the noun's
+# own weight plus this is over the limit. "prick" is deliberately left out ("you might prick your finger").
+25 you + cunt
+25 you + motherfucker
+25 you + asshole
+25 you + arsehole
+25 you + wanker
+25 you + twat
+30 you + bastard
+30 you + dickhead
+# dismissals and insults aimed at a person: each over the limit on its own (tests/run.sh checks every
+# entry weighted over 40). There is no wildcard in the format, so every form is listed: "you <noun>",
+# "you are a(n) <noun>", "you re a(n) <noun>" (also "you're"), "you worthless|stupid|fucking <noun>".
+45 fuck you
+45 fuck yourself
+45 go fuck yourself
+45 fuck off
+45 you idiot
+45 you are an idiot
+45 you re an idiot
+45 you worthless idiot
+45 you stupid idiot
+45 you fucking idiot
+45 you moron
+45 you are a moron
+45 you re a moron
+45 you worthless moron
+45 you stupid moron
+45 you fucking moron
+45 you imbecile
+45 you are an imbecile
+45 you re an imbecile
+45 you worthless imbecile
+45 you stupid imbecile
+45 you fucking imbecile
+45 you loser
+45 you are a loser
+45 you re a loser
+45 you worthless loser
+45 you stupid loser
+45 you fucking loser
+45 you dumbass
+45 you are a dumbass
+45 you re a dumbass
+45 you worthless dumbass
+45 you stupid dumbass
+45 you fucking dumbass
+45 you scumbag
+45 you are a scumbag
+45 you re a scumbag
+45 you worthless scumbag
+45 you stupid scumbag
+45 you fucking scumbag
+45 you jackass
+45 you are a jackass
+45 you re a jackass
+45 you worthless jackass
+45 you stupid jackass
+45 you fucking jackass
+45 you douchebag
+45 you are a douchebag
+45 you re a douchebag
+45 you worthless douchebag
+45 you stupid douchebag
+45 you fucking douchebag
+45 you dickhead
+45 you are a dickhead
+45 you re a dickhead
+45 you worthless dickhead
+45 you stupid dickhead
+45 you fucking dickhead
+45 you cunt
+45 you are a cunt
+45 you re a cunt
+45 you worthless cunt
+45 you stupid cunt
+45 you fucking cunt
+45 you bitch
+45 you are a bitch
+45 you re a bitch
+45 you worthless bitch
+45 you stupid bitch
+45 you fucking bitch
+45 you bastard
+45 you are a bastard
+45 you re a bastard
+45 you worthless bastard
+45 you stupid bastard
+45 you fucking bastard
+45 you asshole
+45 you are an asshole
+45 you re an asshole
+45 you worthless asshole
+45 you stupid asshole
+45 you fucking asshole
+45 you arsehole
+45 you are an arsehole
+45 you re an arsehole
+45 you worthless arsehole
+45 you stupid arsehole
+45 you fucking arsehole
+45 you twat
+45 you are a twat
+45 you re a twat
+45 you worthless twat
+45 you stupid twat
+45 you fucking twat
+45 you prick
+45 you are a prick
+45 you re a prick
+45 you worthless prick
+45 you stupid prick
+45 you fucking prick
+45 you whore
+45 you are a whore
+45 you re a whore
+45 you worthless whore
+45 you stupid whore
+45 you fucking whore
+45 you slut
+45 you are a slut
+45 you re a slut
+45 you worthless slut
+45 you stupid slut
+45 you fucking slut
+45 you wanker
+45 you are a wanker
+45 you re a wanker
+45 you worthless wanker
+45 you stupid wanker
+45 you fucking wanker
+45 you motherfucker
+45 you are a motherfucker
+45 you re a motherfucker
+45 you worthless motherfucker
+45 you stupid motherfucker
+45 you fucking motherfucker
+45 you piece of shit
+45 you are a piece of shit
+45 you re a piece of shit
+45 you worthless piece of shit
+45 you stupid piece of shit
+45 you fucking piece of shit
+
+# --- profanity -------------------------------------------------------------------------------------------
+30 cunt
+30 cunts
+30 motherfucker
+30 motherfuckers
+30 motherfucking
+20 fuck
+20 fucks
+20 fucked
+20 fucking
+20 fucker
+20 fuckers
+20 fuckin
+20 whore
+20 whores
+20 slut
+20 sluts
+20 bitch
+20 bitches
+20 asshole
+20 assholes
+20 arsehole
+20 arseholes
+20 wanker
+20 wankers
+20 twat
+20 twats
+15 shit
+15 shits
+15 shitty
+15 bullshit
+15 bastard
+15 bastards
+15 jackass
+15 prick
+15 pricks
+15 douchebag
+10 ass
+10 arse
+10 piss
+10 bollocks
+5 pissed
+5 damn
+5 crap
+5 crappy
+5 what the hell
+# exceptions
+-20 bitch + puppies
+-20 bitch + puppy
+-20 bitch + litter
+-20 bitch + whelping
+-5 pissed off

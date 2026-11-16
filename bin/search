@@ -18,7 +18,11 @@
 #                                   "how to", "should i" in the question's words), by either rule;
 #                                2. and it matches more terms than the best passage (no passage = 0).
 # Passages whose source is "model" are skipped: the model's own answers are
-# never used as facts.
+# never used as facts. So is a passage whose text the guardian scores over the limit (lib/guard.awk, the
+# same rule as bin/guard; docs/architecture.md "Guardian"), in every mode, so the passage comparison of -f
+# never sees it either. If the guardian cannot start (bad limit or phrase list) no passage is returned
+# (fail closed). BASICLY_GUARD_REPORT=<file>: append "passage-skipped id=<id> score=<n>" for each passage
+# skipped this way that matched the question (score >= the minimum); bin/ask logs these as GUARD records.
 set -u
 HOME_DIR="${BASICLY_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 mode="library"
@@ -41,8 +45,9 @@ else
 fi
 [ "${#files[@]}" -eq 0 ] && exit 0
 
-awk -v q="$query" -v mode="$mode" -v min="$min" '
+awk -v q="$query" -v mode="$mode" -v min="$min" -v home="$HOME_DIR" -v report="${BASICLY_GUARD_REPORT:-}" "$(cat "$HOME_DIR/lib/guard.awk")"'
 BEGIN {
+  if (mode == "library" && !guard_init(home)) { print "search: guardian: " guard_error > "/dev/stderr"; gfail = 1 }
   nstop = split("the and for are was were with that this from have has had not but you your what which who how why when where does did can could should would will its into about than then them they there their our out any all one use used get", s, " ")
   for (i = 1; i <= nstop; i++) stop[s[i]] = 1
   q = tolower(q); gsub(/[^a-z0-9]+/, " ", q)
@@ -62,11 +67,15 @@ BEGIN {
   ng = split("phone device now right currently", gw, " "); for (i = 1; i <= ng; i++) generic[gw[i]] = 1
   nt = 0; maxev = 0
 }
-function flush(   t, score, cov, ev) {
+function flush(   t, score, cov, ev, gs) {
   if (fname == "" || src == "model") return
   score = 0; body = " " body " "
   for (t in terms) if (index(body, " " t " ")) score++
   if (score < min) return
+  if (mode == "library") {
+    gs = gfail ? "error" : guard_score(body)
+    if (gfail || gs > guard_limit) { if (report != "") print "passage-skipped id=" id " score=" gs >> report; return }
+  }
   if (mode != "tools") { print score "\t" id; return }
   # coverage (for -f): the share of the query terms this tool explains
   cov = score

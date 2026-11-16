@@ -29,8 +29,28 @@ log() { printf '%s\n' "$*" >>"$LOG"; }
 log "== $(date +%Y-%m-%dT%H:%M:%S)"
 log "Q $q"
 
+# --- guardian (bin/guard; docs/architecture.md "Guardian") -------------------
+# guard_check <text>: 0 when the text is at or under the limit; 1 when over, or when bin/guard fails
+# (exit 2: fail closed). Sets GS to the score ("error" on a failure).
+GUARD_FLAG=0   # 1 once anything in this turn was flagged: STAT guard=1, never used for training
+guard_check() {
+  local out rc
+  out="$(printf '%s' "$1" | "$BASICLY_HOME/bin/guard" 2>/dev/null)"; rc=$?
+  GS="$(printf '%s\n' "$out" | sed -n '1s/^score=\(-\{0,1\}[0-9][0-9]*\) .*/\1/p')"
+  [ "$rc" -eq 0 ] && return 0
+  [ "$rc" -eq 1 ] && [ -n "$GS" ] || GS="error"
+  return 1
+}
+# The question is scored but not refused: an over-limit question only flags the turn.
+if ! guard_check "$q"; then GUARD_FLAG=1; log "GUARD question score=$GS"; fi
+
 # --- find passages and tools ------------------------------------------------
-ids="$("$BASICLY_HOME/bin/search" "$q" | cut -f2)"
+# bin/search leaves out passages over the guardian's limit; the ones that matched the question are
+# reported here and logged as GUARD passage-skipped records.
+greport="$(mktemp "${TMPDIR:-/tmp}/basicly-guard.XXXXXX")"
+ids="$(BASICLY_GUARD_REPORT="$greport" "$BASICLY_HOME/bin/search" "$q" | cut -f2)"
+while IFS= read -r gl; do [ -n "$gl" ] && { GUARD_FLAG=1; log "GUARD $gl"; }; done <"$greport"
+rm -f "$greport"
 tools="$("$BASICLY_HOME/bin/search" -t "$q" | cut -f2)"
 forced="$("$BASICLY_HOME/bin/search" -f "$q" | cut -f2)"   # the offered tools tool first may force
 log "P $(echo $ids)"
@@ -42,7 +62,7 @@ trap say_stop EXIT
 if [ -z "$ids" ] && [ -z "$tools" ] && [ -z "${BASICLY_OPEN:-}" ]; then
   log "S That is outside my library."
   say "That is outside my library."
-  log "STAT declined=1"
+  log "STAT declined=1 guard=$GUARD_FLAG"
   exit 0
 fi
 
@@ -105,6 +125,12 @@ AFTER_GRAMMAR=""
 # --- run the model, route each line as it arrives ---------------------------
 SECONDS=0
 nlines=0; bad=0; rounds=0; first=""
+# guardian on the output: every S/T line (and an uncoded line, which is shown as text) is scored before it
+# is spoken or shown, and so is the reply so far (all such lines of every round, withheld ones included).
+# A line over the limit, or one that takes the reply over it, is withheld (marker shown instead). Once the
+# reply is over, nothing more of it is routed: no line, no graphics, no tool call. The raw lines stay in
+# the log; the turn is flagged (GUARD output record, STAT guard=1).
+reply=""; gstop=0; gstop_shown=0
 while :; do
   rounds=$((rounds + 1)); out=""; tool_json=""
   while IFS= read -r line || [ -n "$line" ]; do
@@ -113,13 +139,34 @@ while :; do
     if [ "$nlines" -eq 1 ]; then
       first="$SECONDS"
       case "$line" in "S "*) ;; *) bad=$((bad + 1)) ;; esac
+    else
+      case "$line" in "S "*|"T "*|"G "*|"X "*) ;; *) bad=$((bad + 1)) ;; esac
     fi
+    if [ "$gstop" = 1 ]; then
+      [ "$gstop_shown" = 1 ] || { text "[rest of reply withheld by guardian]"; gstop_shown=1; }
+      continue
+    fi
+    case "$line" in
+      "G "*|"X "*) ;;
+      *)
+        case "$line" in "S "*|"T "*) gtext="${line#? }" ;; *) gtext="$line" ;; esac
+        reply+="$gtext"$'\n'
+        gline_ok=1; guard_check "$gtext" || gline_ok=0; gline_score="$GS"
+        greply_ok=1; guard_check "$reply" || greply_ok=0; greply_score="$GS"
+        if [ "$gline_ok" = 0 ] || [ "$greply_ok" = 0 ]; then
+          GUARD_FLAG=1
+          log "GUARD output line=$nlines score=$gline_score reply=$greply_score"
+          gfx_flush; text "[withheld by guardian]"
+          [ "$greply_ok" = 1 ] || gstop=1
+          continue
+        fi ;;
+    esac
     case "$line" in
       "S "*) gfx_flush; say "${line#S }" ;;
       "T "*) gfx_flush; text "${line#T }" ;;
       "G "*) gfx_add "${line#G }" ;;
       "X "*) gfx_flush; tool_json="${line#X }"; break ;;
-      *)     gfx_flush; [ "$nlines" -eq 1 ] || bad=$((bad + 1)); text "$line" ;;
+      *)     gfx_flush; text "$line" ;;
     esac
   done < <(printf '%s' "$messages" | BASICLY_GRAMMAR="$grammar" "$MODEL_CMD")
   gfx_flush
@@ -131,6 +178,9 @@ while :; do
   result="$("$BASICLY_HOME/bin/tool" "$tool_json" | tr '\n' ' ')"
   text "[tool] $tool_json -> $result"
   log "R $result"
+  if [[ "$result" =~ ^denied:\ guardian\ score=(-?[0-9]+|error) ]]; then
+    GUARD_FLAG=1; log "GUARD note score=${BASH_REMATCH[1]}"
+  fi
   messages="$(printf '%s' "$messages" | jq --arg a "$out" --arg r "R $result" \
     '. + [{role:"assistant",content:$a},{role:"user",content:$r}]')"
   [ -n "$AFTER_GRAMMAR" ] || derived_grammar AFTER_GRAMMAR line 'line  ::= ("S " | "T " | "G ") text   # (basicly: after a tool result: no X line)'
@@ -140,4 +190,4 @@ done
 if [ "$nlines" -eq 0 ]; then
   echo "[no reply from the model: is the model server running? see README]"
 fi
-log "STAT lines=$nlines bad=$bad rounds=$rounds secs=$SECONDS first=${first:--} gfx_bad=$GFX_BAD"
+log "STAT lines=$nlines bad=$bad rounds=$rounds secs=$SECONDS first=${first:--} gfx_bad=$GFX_BAD guard=$GUARD_FLAG"

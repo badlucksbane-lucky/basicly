@@ -42,6 +42,11 @@ the less flattering ones, are in [docs/evaluation.md](docs/evaluation.md).
   tools, a confirm dialog, Stop and Mute, a short running conversation, and diagrams. Graphviz renders
   the diagrams in an isolated process with size, time and memory limits.
 - Every answer is logged together with the passages it was given. `bin/stats` summarises the logs.
+- A guardian (shell version so far) scores notes, passages and replies against a weighted phrase list
+  (`guard/phrases.txt`, written for basicly) and keeps profanity, slurs, crude sexual content, insults and
+  threats out: over-limit notes aren't saved, over-limit passages aren't used, over-limit lines aren't
+  spoken or shown, and flagged turns are marked in the log so they're never used for training. See
+  [docs/architecture.md](docs/architecture.md#guardian).
 
 ## How it works
 
@@ -179,6 +184,8 @@ The default stays Qwen2.5-1.5B. You can switch models with `--es model NAME`. Al
 - Only Graphviz DOT diagrams are supported, not charts. A diagram that fails to render isn't retried.
 - The shell version has none of the app's diagram hardening. It runs Termux's full `dot` with no size or
   time limit and only a per-line attribute check. Also, `bin/ask` is one-shot, with no conversation.
+- The guardian is a keyword filter: it only knows the phrases on its list, can't see intent, and isn't in
+  the Android app yet.
 - On the shell side, `termux-tts-speak`, `termux-speech-to-text` and `termux-open` haven't been tested on
   a real device.
 - The Android app has only been tested on one phone, a Pixel 6a running Android 16 (API 36). Building it
@@ -193,7 +200,9 @@ The default stays Qwen2.5-1.5B. You can switch models with `--es model NAME`. Al
 | `bin/tool` | Runs one tool call and asks for confirmation for tools that change things |
 | `bin/model` | Talks to llama-server; swap it for another runner |
 | `bin/stats` | Summarises the logs |
-| `lib/channels.sh` | Speech, text and graphics handlers |
+| `bin/guard` | The guardian: scores text on stdin against the phrase list (rule in `lib/guard.awk`) |
+| `guard/phrases.txt` | The guardian's weighted phrase list |
+| `lib/channels.sh`, `lib/guard.awk` | Speech, text and graphics handlers; the guardian's scoring rule |
 | `prompts/prefix.txt` | The line format, rules and two examples (shared with the app) |
 | `grammar/lines.gbnf` | The output grammar (shared with the app) |
 | `library/*.txt` | Passages |

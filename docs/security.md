@@ -17,6 +17,24 @@ a tool call, a DOT diagram or a path argument can come straight from the model.
   `error: path not allowed: <path> (allowed: ...)` without reading anything. The full rules are in
   [architecture.md](architecture.md#tools).
 
+## The guardian (shell)
+
+The guardian keeps uncouth text (profanity, slurs, crude sexual content, insults/harassment, threats) out
+of what basicly stores, uses and says. It scores text against `guard/phrases.txt`, a weighted phrase list
+written for basicly (the method is DansGuardian/e2guardian's; no list was copied). It applies in four
+places:
+
+- `note_add` denies an over-limit note and writes nothing, even after a yes or with `BASICLY_YES=1`.
+- `bin/search` never returns an over-limit passage.
+- `bin/ask` withholds over-limit S/T lines and stops routing a reply once the reply is over (no further
+  lines, diagrams or tool calls).
+- Flagged turns get `GUARD` records and `STAT ... guard=1`, so they are never used as training material.
+
+It fails closed: if the list or the limit is broken, notes are denied, no passage is returned and every
+line is withheld. It is a keyword filter, not a classifier: it misses what isn't on the list and can't
+see intent. The exact rule is in [architecture.md](architecture.md#guardian). The Android app doesn't have
+it yet.
+
 ## The confirm dialog
 
 A question typed or spoken in the UI that reaches a tool whose mode isn't `read` (`note_add`) shows an

@@ -20,6 +20,10 @@ training) aren't part of basicly.
    build; see [graphviz.md](graphviz.md).
 5. Every answer is appended to `log/`, together with the passages it was given.
 
+The guardian (shell only so far) scores the question, every passage and every spoken or shown line against
+a weighted phrase list, and keeps uncouth text out of the library, the output and future training; see
+"Guardian" below.
+
 ## Passages
 
 One file per passage in `library/`. Each file has a header, a blank line, then the text:
@@ -32,7 +36,7 @@ The gate code is on the blue card in the desk.
 ```
 
 `source` is `user`, `document`, `teacher` or `model`. Passages with the source `model` are never used as
-facts.
+facts, and neither are passages whose text is over the guardian's limit (see "Guardian").
 
 ## Tools
 
@@ -86,6 +90,9 @@ in `df`'s own columns.
 | `BASICLY_MUTE` | Set to 1 to print speech only (app: `--ez mute true` or the Mute button) | off |
 | `BASICLY_GFX_SIZE` | Diagram size in inches at 100 dpi | `3.2,2.4` |
 | `BASICLY_MODEL_CMD` | A different model command | `bin/model` |
+| `BASICLY_GUARD` | Set to 0 to turn the guardian off (debugging only: nothing is scored or flagged) | on |
+| `BASICLY_GUARD_LIMIT` | The guardian's limit; a text is over when its score is greater than this | 40 |
+| `BASICLY_GUARD_PHRASES` | A different phrase list | `guard/phrases.txt` |
 
 The app's equivalents are headless extras; see [android-app.md](android-app.md#headless-runs). The shell
 assistant (`bin/*`) doesn't read `local.env`.
@@ -236,6 +243,121 @@ Examples:
 A look-alike that the two-thirds rule forces, and that isn't an instruction, is still forced: "what is the
 storage capacity of a DVD". This is accepted rather than fixed, for the reasons in
 [evaluation.md](evaluation.md#m3-eval).
+
+## Guardian
+
+The guardian keeps basicly from learning or repeating uncouth text: profanity, slurs, crude sexual content,
+insults/harassment and threats. It works like DansGuardian/e2guardian's phrase filter (weighted phrases,
+summed per text, refused over a limit). Only the method is borrowed: those projects' code and lists are
+GPL, and `guard/phrases.txt` is basicly's own list, written from scratch (MIT, like the rest of basicly).
+No DansGuardian or e2guardian list may be merged into it.
+
+This section is the rule. The shell implements it once, in `lib/guard.awk` (used by `bin/guard` and by
+`bin/search`); a later Java port must give the same score as `bin/guard` for every text and list, and is
+to be parity-tested against it as `Search` is against `bin/search`.
+
+### The phrase list
+
+`guard/phrases.txt` (`BASICLY_GUARD_PHRASES=<file>` to use another). One entry per line:
+
+```
+<weight> <phrase>
+<weight> <part> + <part> [+ <part> ...]
+```
+
+- A line whose first non-blank character is `#`, or a line of only blanks, is ignored. A trailing CR is
+  dropped. There are no end-of-line comments.
+- **Weight**: the first blank-separated field, a whole number with an optional sign (`^[+-]?[0-9]+$`).
+  Positive weights mark bad phrases; **negative weights are exceptions** (a harmless context such as
+  `-15 moby dick` against `15 dick`, or `-30 cum laude` against `30 cum`).
+- **Phrase**: the rest of the line, split at every `+` character into parts. One part is a **plain entry**;
+  two or more make a **combination entry**. Each part is normalised exactly like the text (below); a part
+  that normalises to nothing (or a line with no phrase) is an error.
+- Entries are independent: the same phrase may appear in several entries, and overlapping entries all
+  count (`i will kill you` scores both `i will kill` and `kill you`).
+- There is no stemming: every inflection must be listed (`fuck`, `fucked`, `fucking`, ...).
+- An error (bad weight, missing phrase, empty part, unreadable file) or a `BASICLY_GUARD_LIMIT` that is not
+  a whole number (`^-?[0-9]+$`) makes the guardian fail. **A failed guardian fails closed**: `bin/guard`
+  exits 2, and every caller treats that as over the limit (see "Where it applies").
+
+### Normalisation and matching
+
+1. Lower-case the text (ASCII `A-Z` to `a-z`).
+2. Replace every run of characters that are not ASCII `a-z` or `0-9` with one space. Non-ASCII letters
+   are not alphanumeric: `café` becomes `caf`. Line breaks are spaces too, so a phrase matches across them.
+3. Trim, and split on spaces into words. Phrase parts are normalised the same way into their words.
+4. A part with words `p1 .. pk` **occurs at** text position `i` when text word `i+j-1` matches `pj` for
+   every `j` in `1..k`. Only whole words match: `ass` never matches inside `class` or `assessment`.
+   Occurrences may overlap (`two words two words` holds `two words` twice; `a a a` holds `a a` twice).
+5. **Word match** (the only obfuscation handling): text word `w` matches phrase word `p` when `w == p`, or
+   when `w` contains a run of three or more of the same character and `squeeze(w) == squeeze(p)`, where
+   `squeeze` collapses every run of one repeated character into a single character. So `fuuuck` matches
+   `fuck`, `asss` matches `ass` (both squeeze to `as`), but `baadword` (a run of only two) does not match
+   `badword`, and the plain word `as` never matches `ass`. Nothing else (letter-for-digit swaps, spaced-out
+   letters) is undone.
+
+### Scoring and the limit
+
+- A plain entry adds `weight * n`, where `n` is the number of positions at which its phrase occurs.
+- A combination entry adds `weight` **once** when every one of its parts occurs at least once anywhere in
+  the text (any order, any distance); otherwise nothing.
+- The score is the sum over all entries (it can be negative).
+- Phrase entries match across punctuation: normalisation turns every punctuation mark into a space, so
+  `what the fuck, you know` contains `fuck you` and scores it. This is intended, not a bug.
+- **Over the limit means `score > limit`.** A score equal to the limit is not over. The limit is
+  `BASICLY_GUARD_LIMIT`, default **40**.
+- The list's weights are tuned for 40: a slur or an explicit sexual phrase is 60, a threat or targeted
+  harassment 45-50 (each over on its own; the threat section's lower-weighted entries sit under a
+  `# partials:` line and only add up, e.g. `i will kill` 25 + `kill you` 25); strong profanity 20-30 (three go over, two of 20 are exactly
+  at the limit); crude words and plain insults 10-15; mild words 3-5. Insults and dismissals aimed at a
+  person are listed form by form at 45 (the format has no wildcard): `fuck you`, `go fuck yourself`,
+  `fuck off`, and for each insult noun `you <noun>`, `you are a(n) <noun>`, `you re a(n) <noun>` (so also
+  `you're`) and `you worthless|stupid|fucking <noun>`; a lone swear word stays under (`fucking` 20).
+  Combinations add weight when an insult is aimed at `you` (`25 you + idiot`) or nudity at a child;
+  negative entries mark a harmless context (`-20 bitch + puppies`, `-50 choke you up`). Because every
+  overlapping entry counts, an exception can be re-cancelled by a more specific positive entry: `i ll
+  choke you` and `choke you up against` (50 each) keep `I'll choke you up against the wall` over while the
+  idiom `that film will choke you up` scores 0.
+- `BASICLY_GUARD=0` turns the guardian off: every score is 0 and nothing is over (debugging only).
+
+### `bin/guard`
+
+Reads the text on stdin. Prints `score=<n> limit=<limit> over=<0|1>` (with ` off=1` appended when the
+guardian is off), then one line `<weight><TAB><count><TAB><entry>` per entry that scored, in list order
+(`count` is 1 for a combination; a combination's entry is its normalised parts joined with ` + `). Exit 0
+when the score is at or under the limit, 1 when over, 2 on an error (message on stderr).
+
+### Where it applies
+
+| Where | What is scored | Over the limit (or guardian failed) |
+|---|---|---|
+| `tools/note_add` | the note text, before anything is written | the note is denied, nothing is written, and the result is `denied: guardian score=<n> limit=<limit> (over the limit), nothing saved` (`score=error (the guardian failed)` on a failure). Confirmation (`BASICLY_YES=1`, a yes on the terminal) does not bypass this. There is no warn tier |
+| `bin/search` (library) | each passage's text (below its header), when it matched the question at the minimum score | the passage is skipped as `source: model` passages are: never returned, in plain search and in the passage comparison of `-f`, so it can't win rule 2 of tool gating either. If the guardian fails, no passage is returned at all. Tools (`-t`) are not scored |
+| `bin/ask`, the question | the question text | **not refused** (that is not decided); the turn is only flagged |
+| `bin/ask`, the output | each S line, T line and uncoded line (the ones that would be spoken or shown), before it is routed; and the **reply so far**: all of these lines of every round of this question joined with newlines, withheld lines included | a line that is over, or that takes the reply over, is not spoken or shown; `[withheld by guardian]` is shown instead (as text, never spoken). Once the reply is over, nothing more of it is routed: no line, no G line, no X line (no tool runs, no further round); the first later line prints `[rest of reply withheld by guardian]` once. G and X lines themselves are not scored |
+
+### Log records
+
+`bin/ask` adds to the turn in `log/YYYYmmdd.log`:
+
+- `GUARD question score=<n>` when the question is over.
+- `GUARD passage-skipped id=<id> score=<n>` for each passage that matched the question but was skipped
+  (`bin/search` reports these through `BASICLY_GUARD_REPORT=<file>`).
+- `GUARD output line=<k> score=<line score> reply=<reply score>` for each withheld line (`k` counts the
+  reply's non-empty lines from 1, across rounds, as `STAT lines=` does).
+- `GUARD note score=<n>` when `note_add` was denied by the guardian.
+- `score=error` in any of these when the guardian failed.
+
+Every `STAT` record carries `guard=1` when the turn has any `GUARD` record, otherwise `guard=0` (both the
+`STAT lines=...` and the `STAT declined=1 ...` forms; a clean turn always has `guard=0`). The raw model
+lines, withheld ones included, **stay in the log**, as every raw line does: the log is the audit record,
+and the flag is what keeps the turn out of use. `bin/stats` prints the number of flagged turns
+(`flagged by guardian:`).
+
+**Any future training, ingestion or teacher-material step must skip every turn whose `STAT` has
+`guard=1`**, and must treat a turn with no `guard` field (logs from before the guardian) as unchecked, not
+as clean. The app, when ported, also keeps flagged turns out of its running conversation; the shell has
+no running conversation.
 
 ## Android app: the pure-Java core
 

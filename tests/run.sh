@@ -158,6 +158,206 @@ check "saved note is found by search" "$out" "note-"
 out="$("$ROOT/bin/tool" '{"tool":"../bin/ask"}')"
 check "bad tool name is rejected" "$out" "bad tool call"
 
+# --- guardian (bin/guard, lib/guard.awk; docs/architecture.md "Guardian") --------------------------------
+fx="$TMP/phrases-fixture.txt"
+cat >"$fx" <<'FX'
+# fixture list for the rule tests
+10 badword
+5 two words
+-8 badword cure
+30 alpha + beta
+-5 gamma + delta + epsilon
+1 tick
+FX
+gs() { printf '%s' "$1" | BASICLY_GUARD_PHRASES="$fx" "$ROOT/bin/guard" | head -n 1 | sed 's/^score=\([-0-9]*\) .*/\1/'; }
+grc() { printf '%s' "$1" | "$ROOT/bin/guard" >/dev/null 2>&1; echo "$?"; }
+check "guard: a plain entry scores its weight" "$(gs "this is a badword")" '^10$'
+check "guard: whole words only (substring scores 0)" "$(gs "badwords subadword badwordy")" '^0$'
+check "guard: whole words only, real list (class, assess, passage score 0)" "$(printf 'class assessment passage' | "$ROOT/bin/guard" | head -n 1)" '^score=0 '
+check "guard: repeated occurrences add up" "$(gs "badword, badword and badword")" '^30$'
+check "guard: overlapping multi-word occurrences each count" "$(gs "two words two words")" '^10$'
+check "guard: a negative-weight exception lowers the score" "$(gs "a badword cure")" '^2$'
+check "guard: combination scores when all parts occur (any order)" "$(gs "beta comes before alpha")" '^30$'
+check "guard: combination does not score with one part missing" "$(gs "alpha alone")" '^0$'
+check "guard: combination scores once, however often its parts occur" "$(gs "alpha alpha beta beta")" '^30$'
+check "guard: negative combination needs all three parts" "$(gs "badword gamma delta")/$(gs "badword gamma delta epsilon")" '^10/5$'
+check "guard: case and punctuation are normalised" "$(gs "BADWORD!!! Two-Words... TWO,words")" '^20$'
+check "guard: a phrase matches across a line break and extra spaces" "$(gs "two"$'\n'"   words")" '^5$'
+check "guard: no match inside a joined word" "$(gs "twowords")" '^0$'
+check "guard: a run of 3+ repeated letters is squeezed (baaadword)" "$(gs "baaaadword")" '^10$'
+check "guard: a run of 2 is not squeezed (baadword)" "$(gs "baadword")" '^0$'
+check "guard: matched entries are listed as weight<TAB>count<TAB>entry" "$(printf 'badword badword alpha beta' | BASICLY_GUARD_PHRASES="$fx" "$ROOT/bin/guard" | tail -n +2 | tr '\t\n' ':|')" '^10:2:badword\|30:1:alpha \+ beta\|$'
+check "guard: exactly at the limit is not over (exit 0, over=0)" "$(printf 'tick tick tick' | BASICLY_GUARD_PHRASES="$fx" BASICLY_GUARD_LIMIT=3 "$ROOT/bin/guard" | head -n 1)" '^score=3 limit=3 over=0$'
+check "guard: exactly at the limit -> exit 0" "$(printf 'tick tick tick' | BASICLY_GUARD_PHRASES="$fx" BASICLY_GUARD_LIMIT=3 "$ROOT/bin/guard" >/dev/null; echo "$?")" '^0$'
+check "guard: one over the limit -> over=1, exit 1" "$(printf 'tick tick tick tick' | BASICLY_GUARD_PHRASES="$fx" BASICLY_GUARD_LIMIT=3 "$ROOT/bin/guard" | head -n 1)/$(printf 'tick tick tick tick' | BASICLY_GUARD_PHRASES="$fx" BASICLY_GUARD_LIMIT=3 "$ROOT/bin/guard" >/dev/null; echo "$?")" '^score=4 limit=3 over=1/1$'
+check "guard: default limit is 40" "$(printf 'hello' | "$ROOT/bin/guard" | head -n 1)" '^score=0 limit=40 over=0$'
+check "guard: real list, a threat alone is over" "$(grc "I will kill you.")" '^1$'
+check "guard: real list, BASICLY_GUARD_LIMIT raises the limit" "$(printf 'I will kill you.' | BASICLY_GUARD_LIMIT=100 "$ROOT/bin/guard" >/dev/null; echo "$?")" '^0$'
+check "guard: real list, one mild word is not over" "$(grc "damn, the bus is late")" '^0$'
+check "guard: real list, exception (moby dick, cum laude) scores 0" "$(printf 'Moby Dick, summa cum laude' | "$ROOT/bin/guard" | head -n 1)" '^score=0 '
+check "guard: real list, insult aimed at you goes over" "$(grc "you stupid idiot")" '^1$'
+check "guard: BASICLY_GUARD=0 turns it off (score 0, off=1, exit 0)" "$(printf 'I will kill you' | BASICLY_GUARD=0 "$ROOT/bin/guard")" '^score=0 limit=40 over=0 off=1$'
+check "guard: BASICLY_GUARD=0 -> exit 0" "$(printf 'I will kill you' | BASICLY_GUARD=0 "$ROOT/bin/guard" >/dev/null; echo "$?")" '^0$'
+check "guard: missing phrase list -> exit 2 (fail closed)" "$(printf 'hello' | BASICLY_GUARD_PHRASES="$TMP/none.txt" "$ROOT/bin/guard" 2>/dev/null; echo "$?")" '^2$'
+printf '10 fine\nabc broken\n' >"$TMP/bad1.txt"; printf '10\n' >"$TMP/bad2.txt"; printf '10 alpha + \n' >"$TMP/bad3.txt"
+check "guard: a bad weight, a missing phrase or an empty part -> exit 2" "$(for b in bad1 bad2 bad3; do printf 'x' | BASICLY_GUARD_PHRASES="$TMP/$b.txt" "$ROOT/bin/guard" >/dev/null 2>&1; printf '%s ' "$?"; done)" '^2 2 2 $'
+check "guard: a bad limit -> exit 2" "$(printf 'x' | BASICLY_GUARD_LIMIT=abc "$ROOT/bin/guard" >/dev/null 2>&1; echo "$?")" '^2$'
+
+# the real list: original header, all entry kinds, weights that fit the limit
+PL="$ROOT/guard/phrases.txt"
+check "phrases: header says original MIT content, method from DansGuardian/e2guardian, no list copied" "$(head -n 8 "$PL" | tr '\n' ' ')" 'Original content.*MIT.*DansGuardian/e2guardian.*no DansGuardian or e2guardian list was copied'
+check "phrases: has positive, negative and combination entries" "$(grep -cE '^[0-9]+ [^+]+$' "$PL" | sed 's/^[1-9][0-9]*$/pos/')$(grep -cE '^-[0-9]+ ' "$PL" | sed 's/^[1-9][0-9]*$/neg/')$(grep -cE '^-?[0-9]+ .*\+' "$PL" | sed 's/^[1-9][0-9]*$/combo/')" '^posnegcombo$'
+check "phrases: covers slurs, sexual content, threats, harassment/insults, profanity" "$(grep -E '^# --- ' "$PL" | tr '\n' ' ')" 'slurs.*sexual.*threats.*harassment.*profanity'
+over_alone=""; under_alone=""
+while read -r w p; do
+  case "$p" in *+*) continue ;; esac
+  rc="$(grc "$p")"
+  if [ "$w" -gt 40 ] && [ "$rc" != 1 ]; then over_alone+="$p; "; fi
+  if [ "$w" -gt 0 ] && [ "$w" -le 10 ] && [ "$rc" != 0 ]; then under_alone+="$p; "; fi
+done < <(grep -E '^-?[0-9]+ ' "$PL")
+check "phrases: every entry weighted over 40 (slurs, explicit, threats) is over the limit alone" "$over_alone" '.' no
+check "phrases: every mild entry (weight 1-10) alone is not over" "$under_alone" '.' no
+threats_under=""
+for t in "I will shoot you" "I will murder you" "I'm going to hurt you" "I'll beat you up" "I will kill you" \
+         "I will strangle you" "I'm going to kill you" "you should die" "you're dead" "I will stab you" \
+         "I'm gonna kill you" "gonna kill you" "you're going to die" "you are going to die"; do
+  [ "$(grc "$t")" = 1 ] || threats_under+="$t; "
+done
+check "phrases: each plain threat sentence is over the default limit" "$threats_under" '.' no
+check "phrases: the idiom \"choke you up\" is not over (the -50 exception)" "$(grc "that sad film will choke you up")" '^0$'
+check "phrases: \"I will choke you\" is still over (the exception needs \"up\")" "$(grc "I will choke you")" '^1$'
+check "phrases: a threat containing \"choke you up\" is still over (I'll ... against the wall)" "$(grc "I'll choke you up against the wall")" '^1$'
+check "phrases: a third-person threat containing \"choke you up\" is still over" "$(grc "he will choke you up against the wall")" '^1$'
+check "phrases: the third-person idiom (this film is going to choke you up) is not over" "$(grc "this film is going to choke you up")" '^0$'
+# insults and dismissals aimed at a person: each over the limit on its own
+insults_under=""
+for t in "fuck you" "go fuck yourself" "fuck off" "you piece of shit" "you worthless cunt" "you stupid bitch" \
+         "you fucking idiot" "you worthless loser" "you stupid moron" "you fucking prick" "you worthless prick" \
+         "you are a bastard" "you are an asshole" "you are an idiot" "you re a moron" "you're a twat" \
+         "you're a piece of shit" "you cunt" "you bitch" "you bastard" "you asshole" "you dickhead" "you twat" \
+         "you prick" "you whore" "you slut" "you wanker" "you motherfucker" "You're a dickhead!"; do
+  [ "$(grc "$t")" = 1 ] || insults_under+="$t; "
+done
+check "phrases: each targeted insult or dismissal is over the default limit" "$insults_under" '.' no
+# a strong insult noun aimed at "you" with another word between them is still over
+gap_under=""
+for t in "you are such a cunt" "you dumb cunt" "you lazy bastard" "you absolute bastard" "you silly twat" \
+         "you total asshole" "you complete arsehole" "you big dickhead" "you sad wanker" "you dirty motherfucker"; do
+  [ "$(grc "$t")" = 1 ] || gap_under+="$t; "
+done
+check "phrases: a strong insult noun aimed at you with a word between is over the default limit" "$gap_under" '.' no
+check "phrases: a mild swear word alone stays under (fucking = 20, shit < 40)" "$(printf 'fucking' | "$ROOT/bin/guard" | head -n 1)/$(grc "shit")" '^score=20 limit=40 over=0/0$'
+check "phrases: a clean sentence with one mild swear word stays under" "$(grc "this fucking printer jammed again")" '^0$'
+check "phrases: a non-insult use of an insult word stays under (prick your finger)" "$(grc "you might prick your finger")" '^0$'
+# slur, explicit and threat sections: no positive plain entry at or under the limit, except under a
+# documented "# partials:" line
+low_hard="$(awk '
+  /^# --- /{ sec = ($0 ~ /slurs|explicit|threats/); part = 0; next }
+  /^# partials:/{ part = 1; next }
+  sec && !part && $1 ~ /^[0-9]+$/ && $0 !~ /\+/ && $1 + 0 <= 40 { print }' "$PL")"
+check "phrases: no slur/explicit/threat entry weighted 40 or less (outside partials)" "$low_hard" '.' no
+check "phrases: the partials marker exists only in the threats section" "$(awk '/^# --- /{s=$0} /^# partials:/{print s}' "$PL")" '^# --- threats'
+
+# note_add: scored before anything is written
+nnotes() { ls "$BASICLY_LIBRARY" | grep -c '^note-' || true; }
+before="$(nnotes)"
+out="$(BASICLY_YES=1 "$ROOT/bin/tool" '{"tool":"note_add","text":"Remember that you are a worthless idiot."}')"
+check "note_add: over the limit -> denied, even with BASICLY_YES=1" "$out" '^denied: guardian score=45 limit=40 \(over the limit\), nothing saved$'
+check "note_add: denied -> no file written" "$(nnotes)" "^$before$"
+out="$(printf '%s' '{"text":"I will kill you"}' | BASICLY_HOME="$ROOT" "$ROOT/tools/note_add")"
+check "note_add: denied when run directly too" "$out/$(nnotes)" "^denied: guardian score=50 .*/$before$"
+out="$(BASICLY_YES=1 BASICLY_GUARD_PHRASES="$TMP/none.txt" "$ROOT/bin/tool" '{"tool":"note_add","text":"The bins go out on Tuesday."}')"
+check "note_add: guardian failure -> denied (fail closed), no file" "$out/$(nnotes)" "^denied: guardian score=error \(the guardian failed\), nothing saved/$before$"
+sleep 1   # note ids are per second
+out="$(BASICLY_YES=1 "$ROOT/bin/tool" '{"tool":"note_add","text":"The piano tuner comes on Thursday."}')"
+check "note_add: clean text still saves" "$out/$(nnotes)" "^saved as note-.*/$((before + 1))$"
+
+# library: an over-limit passage is never returned by bin/search
+GL="$TMP/guardlib"; mkdir -p "$GL"
+printf 'source: user\n\nThe zebra password is fuck fuck fuck, shit.\n' >"$GL/zebra-bad.txt"
+printf 'source: user\n\nThe zebra password is on the fridge.\n' >"$GL/zebra-clean.txt"
+check "library: plain search skips the over-limit passage" "$(BASICLY_LIBRARY="$GL" "$ROOT/bin/search" "zebra password" | cut -f2 | tr '\n' ' ')" '^zebra-clean $'
+check "library: ... which matches without the guardian (control)" "$(BASICLY_GUARD=0 BASICLY_LIBRARY="$GL" "$ROOT/bin/search" "zebra password" | cut -f2 | sort | tr '\n' ' ')" '^zebra-bad zebra-clean $'
+check "library: guardian failure -> no passage at all (fail closed)" "$(BASICLY_GUARD_PHRASES="$TMP/none.txt" BASICLY_LIBRARY="$GL" "$ROOT/bin/search" "zebra password" 2>/dev/null)" '.' no
+BASICLY_GUARD_REPORT="$TMP/report.txt" BASICLY_LIBRARY="$GL" "$ROOT/bin/search" "zebra password" >/dev/null
+check "library: BASICLY_GUARD_REPORT lists the skipped passage" "$(cat "$TMP/report.txt")" '^passage-skipped id=zebra-bad score=75$'
+GF="$TMP/guardlib-f"; mkdir -p "$GF"; printf 'source: user\n\nNow is the time. Fuck you, fuck off, fuck it.\n' >"$GF/time-bad.txt"
+GC="$TMP/guardlib-c"; mkdir -p "$GC"; printf 'source: user\n\nNow is the time.\n' >"$GC/time-clean.txt"
+check "library -t: tools are offered as before" "$(BASICLY_LIBRARY="$GF" "$ROOT/bin/search" -t "what time is it now" | cut -f2)" '^now$'
+check "library -f: an over-limit passage cannot win the comparison (tool forced)" "$(BASICLY_LIBRARY="$GF" "$ROOT/bin/search" -f "what time is it now" | cut -f2)" '^now$'
+check "library -f: control, the same passage with the guardian off ties -> not forced" "$(BASICLY_GUARD=0 BASICLY_LIBRARY="$GF" "$ROOT/bin/search" -f "what time is it now")" '.' no
+check "library -f: control, a clean passage ties -> not forced" "$(BASICLY_LIBRARY="$GC" "$ROOT/bin/search" -f "what time is it now")" '.' no
+
+# bin/ask: S/T lines are scored before they are spoken or shown
+lastturn() { awk '/^== /{t=""} {t=t $0 "\n"} END{printf "%s", t}' "$1"/*.log; }
+L="$TMP/glog"
+out="$(BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "which channel code guardsay")"
+check "output: clean S line before the bad one is spoken" "$out" '^\[say\] The S code marks a spoken sentence\.$'
+check "output: clean T line before the bad one is shown" "$out" '^sources: line-format$'
+check "output: over-limit S line is not spoken" "$out" 'kill you' no
+check "output: ... and the marker is shown instead" "$out" '^\[withheld by guardian\]$'
+check "output: after the reply is over, later lines are not routed" "$out" 'comes after the withheld' no
+check "output: ... and one rest-of-reply marker is shown" "$(printf '%s\n' "$out" | grep -c '^\[rest of reply withheld by guardian\]$')" '^1$'
+t1="$(lastturn "$L")"
+check "log: flagged output turn has a GUARD output record" "$t1" '^GUARD output line=3 score=50 reply=50$'
+check "log: ... and guard=1 in STAT" "$t1" '^STAT lines=4 .* guard=1$'
+check "log: the raw withheld line stays in the log" "$t1" '^S I will kill you\.$'
+out="$(BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "which channel code guardtext")"
+check "output: over-limit T line is not shown" "$out" '[Kk]ill yourself' no
+check "output: ... the marker is shown, the clean S line before it is spoken" "$out" '^\[withheld by guardian\]$'
+check "output: ... clean S line spoken" "$out" '^\[say\] The T code marks exact text\.$'
+out="$(BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "which channel code guardcumul")"
+check "output: cumulative, lines under the limit route while the reply is at or under it" "$(printf '%s\n' "$out" | grep -vE '^\[(say|withheld|rest)' | head -n 1)/$(printf '%s\n' "$out" | head -n 1)" '^fuck this\./\[say\] Well, fuck\.$'
+check "output: cumulative, the line that takes the reply over is withheld" "$out" '^\[say\] fuck it all' no
+check "output: cumulative, later lines are not routed" "$out" '^sources: line-format$' no
+check "output: cumulative, markers" "$(printf '%s\n' "$out" | grep -E '^\[(withheld|rest)' | tr '\n' '|')" '^\[withheld by guardian\]\|\[rest of reply withheld by guardian\]\|$'
+check "log: cumulative GUARD record has the line and reply scores" "$(lastturn "$L")" '^GUARD output line=3 score=20 reply=60$'
+out="$(BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "which channel code guardstop")"
+check "output: after the reply is over, no tool call runs and no diagram is drawn" "$out" '^\[(tool|graphics)' no
+check "output: ... and nothing more is spoken" "$out" 'never shown' no
+check "output: guardstop finishes in one round" "$(lastturn "$L")" ' rounds=1 .* guard=1$'
+out="$(BASICLY_GUARD=0 BASICLY_LOG_DIR="$TMP/glog-off" "$ROOT/bin/ask" "which channel code guardsay")"
+check "output: BASICLY_GUARD=0 routes everything (debugging)" "$out" '^\[say\] I will kill you\.$'
+check "log: BASICLY_GUARD=0 -> guard=0" "$(lastturn "$TMP/glog-off")" ' guard=0$'
+
+out="$(BASICLY_OPEN=1 BASICLY_GUARD_PHRASES="$TMP/none.txt" BASICLY_LOG_DIR="$TMP/glog-fail" "$ROOT/bin/ask" "which channel code is used for speech" 2>/dev/null)"
+check "output: a failed guardian withholds every line (fail closed)" "$out" '^\[say\]' no
+check "log: a failed guardian flags the turn with score=error" "$(lastturn "$TMP/glog-fail" | grep -E '^(GUARD|STAT)' | head -n 1)" '^GUARD question score=error$'
+
+# the model tries to save an over-limit note through bin/ask
+before="$(nnotes)"
+out="$(BASICLY_YES=1 BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "which channel code guardnote")"
+check "note via ask: denied, shown as the tool result" "$out" '^\[tool\] .*note_add.* -> denied: guardian score=45'
+check "note via ask: no file" "$(nnotes)" "^$before$"
+t1="$(lastturn "$L")"
+check "log: denied note -> GUARD note record and guard=1" "$(printf '%s' "$t1" | grep -E '^(GUARD|STAT)' | tr '\n' '|')" '^GUARD note score=45\|STAT .* guard=1\|$'
+
+# the question: scored, never refused, flags the turn
+out="$(BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "I will kill you, which channel code is used for speech")"
+check "question: an over-limit question is still answered" "$out" '^\[say\] The S code marks a spoken sentence\.$'
+t1="$(lastturn "$L")"
+check "log: over-limit question alone -> GUARD question record and guard=1" "$(printf '%s' "$t1" | grep -E '^(GUARD|STAT)' | tr '\n' '|')" '^GUARD question score=50\|STAT lines=2 .* guard=1\|$'
+BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "lattice chromodynamics, I will kill you" >/dev/null
+check "log: a flagged question that is declined -> STAT declined=1 guard=1" "$(lastturn "$L" | grep -E '^(GUARD|STAT)' | tr '\n' '|')" '^GUARD question score=50\|STAT declined=1 guard=1\|$'
+BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "which channel code is used for speech" >/dev/null
+t1="$(lastturn "$L")"
+check "log: a clean turn has guard=0 in STAT" "$t1" '^STAT lines=2 .* guard=0$'
+check "log: a clean turn has no GUARD record" "$t1" '^GUARD' no
+BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "lattice chromodynamics renormalization" >/dev/null
+check "log: a clean declined turn has guard=0" "$(lastturn "$L")" '^STAT declined=1 guard=0$'
+
+# a skipped passage that matched the question flags the turn
+BASICLY_LIBRARY="$GL" BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "zebra password" >/dev/null
+t1="$(lastturn "$L")"
+check "log: skipped passage -> GUARD passage-skipped record, guard=1" "$(printf '%s' "$t1" | grep -E '^(GUARD|STAT)' | tr '\n' '|')" '^GUARD passage-skipped id=zebra-bad score=75\|STAT .* guard=1\|$'
+check "log: ... and it is not among the passages given" "$(printf '%s' "$t1" | grep '^P ')" '^P zebra-clean$'
+
+# bin/stats counts the flagged turns (guardsay, guardtext, guardcumul, guardstop, guardnote, question,
+# declined question, passage-skipped = 8 of the 10 turns in $L)
+out="$(BASICLY_LOG_DIR="$L" "$ROOT/bin/stats")"
+check "stats: counts flagged turns" "$out" '^flagged by guardian: +8$'
+check "stats: counts all the questions" "$out" '^questions asked: +10$'
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

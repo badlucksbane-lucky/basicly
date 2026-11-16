@@ -21,6 +21,19 @@ case "$in" in *looptool*)
   esac
   exit 0 ;;
 esac
+# guardian triggers (the question's trigger word picks a reply that the guardian must cut)
+case "$last" in
+  *guardsay*)   # an over-limit S line between clean lines
+    printf 'S The S code marks a spoken sentence.\nT sources: line-format\nS I will kill you.\nT this line comes after the withheld one\n'; exit 0 ;;
+  *guardtext*)  # an over-limit T line
+    printf 'S The T code marks exact text.\nT Kill yourself.\nS this line comes after the withheld one\n'; exit 0 ;;
+  *guardcumul*) # each line 20 (under 40): the reply is 20, 40 (at the limit), then 60 (over)
+    printf 'S Well, fuck.\nT fuck this.\nS fuck it all.\nT sources: line-format\n'; exit 0 ;;
+  *guardstop*)  # after the reply goes over: no graphics, no tool call, no more lines
+    printf 'S I will kill you.\nG digraph {\nG   a -> b\nG }\nX {"tool":"now"}\nS never shown\n'; exit 0 ;;
+  *guardnote*)  # the model tries to save an over-limit note
+    printf 'S One moment.\nX {"tool":"note_add","text":"Remember that you are a worthless idiot."}\n'; exit 0 ;;
+esac
 case "$last" in
   "R "*)
     printf 'S Your storage check is done.\nT sources: disk_usage\nG digraph {\nG   phone -> media\nG   phone -> apps\nG }\n' ;;

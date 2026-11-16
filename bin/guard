@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# The guardian: scores the text on stdin against the weighted phrase list (guard/phrases.txt).
+#   printf '%s' "some text" | bin/guard
+# Prints "score=<n> limit=<limit> over=<0|1>" (plus " off=1" when BASICLY_GUARD=0), then one
+# "<weight><TAB><count><TAB><entry>" line per entry that scored, in list order.
+# Exit 0: score <= limit. Exit 1: score > limit. Exit 2: error (bad limit, unreadable or bad phrase list);
+# every caller treats 2 as over the limit (fail closed).
+# The rule itself is in lib/guard.awk (shared with bin/search) and docs/architecture.md "Guardian".
+set -u
+HOME_DIR="${BASICLY_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+awk -v home="$HOME_DIR" "$(cat "$HOME_DIR/lib/guard.awk")"'
+BEGIN { if (!guard_init(home)) { print "guard: " guard_error > "/dev/stderr"; failed = 1; exit 2 } }
+{ text = text $0 "\n" }
+END {
+  if (failed) exit 2
+  s = guard_score(text); over = (s > guard_limit) ? 1 : 0
+  printf "score=%d limit=%d over=%d%s\n", s, guard_limit, over, (guard_on ? "" : " off=1")
+  printf "%s", guard_hits
+  exit over
+}'
