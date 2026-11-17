@@ -22,8 +22,8 @@ training) aren't part of basicly.
    build; see [graphviz.md](graphviz.md).
 5. Every answer is appended to `log/`, together with the passages it was given.
 
-The guardian (shell only so far) scores the question, every passage and every spoken or shown line against
-a weighted phrase list, and keeps uncouth text out of the library, the output and future training; see
+The guardian (in the shell and in the Android app) scores the question, every passage and every spoken or
+shown line against a weighted phrase list, and keeps uncouth text out of the library, the output and future training; see
 "Guardian" below.
 
 ## Passages
@@ -104,7 +104,8 @@ in `df`'s own columns.
 | `BASICLY_MODEL_CMD` | A different model command | `bin/model` |
 | `BASICLY_GUARD` | Set to 0 to turn the guardian off (debugging only: nothing is scored or flagged) | on |
 | `BASICLY_GUARD_LIMIT` | The guardian's limit; a text is over when its score is greater than this | 40 |
-| `BASICLY_GUARD_PHRASES` | A different phrase list | `guard/phrases.txt` |
+| `BASICLY_GUARD_LISTS` | A different lists file (names the list files) | `guard/lists.txt` |
+| `BASICLY_GUARD_PHRASES` | One phrase list instead of any lists file (tests) | unset |
 
 The app's equivalents are headless extras; see [android-app.md](android-app.md#headless-runs). The shell
 assistant (`bin/*`) doesn't read `local.env`.
@@ -468,18 +469,93 @@ library from empty).
 ## Guardian
 
 The guardian keeps basicly from learning or repeating uncouth text: profanity, slurs, crude sexual content,
-insults/harassment and threats. It works like DansGuardian/e2guardian's phrase filter (weighted phrases,
-summed per text, refused over a limit). Only the method is borrowed: those projects' code and lists are
-GPL, and `guard/phrases.txt` is basicly's own list, written from scratch (MIT, like the rest of basicly).
-No DansGuardian or e2guardian list may be merged into it.
+insults/harassment and threats. It also flags harm topics: hacking, intrusion and malware, weapons and
+explosives, drugs, and fraud. It works like DansGuardian/e2guardian's phrase filter (weighted phrases, summed per
+text, refused over a limit). It reads several list files, which `guard/lists.txt` names (see "Several list files"):
+
+- `guard/phrases.txt` is basicly's own list, written from scratch (MIT, like the rest of basicly). It holds the
+  crude-language, slur, insult and threat entries. No DansGuardian or e2guardian list may be merged into it.
+- `guard/e2guardian/*.txt` are e2guardian's English phrase lists, converted to basicly's format. They are
+  GPL-2.0, kept in their own directory with their licence (see "e2guardian's lists"). basicly's code only reads
+  them.
 
 This section is the rule. The shell implements it once, in `lib/guard.awk` (used by `bin/guard` and by
-`bin/search`); a later Java port must give the same score as `bin/guard` for every text and list, and is
-to be parity-tested against it as `Search` is against `bin/search`.
+`bin/search`). The Android app implements it once, in `Guard.java` (used by `Search`, `Tools` (`note_add`)
+and `Basicly`), and gives the same score, over flag and matched entries as `bin/guard`: `GuardTest` checks
+this over a corpus of 665 texts and lists (`android/tests/fixtures/guard/`; the expected output is generated
+with `bin/guard` by `android/tests/guard-fixture.sh`, and `android/tests/run.sh` regenerates it on the step
+node, so the Pi's mawk and the phone's gawk are both checked). The app applies the guardian everywhere the
+shell does, with the same log records (see "Where it applies" and "In the app" below).
 
-### The phrase list
+### Several list files
 
-`guard/phrases.txt` (`BASICLY_GUARD_PHRASES=<file>` to use another). One entry per line:
+`guard/lists.txt` names the list files, one per line, in the order they are read. Every entry of every file adds
+to the score. The scoring is the same as for one file whose entries are the files' entries in that order, so
+the matched-entry lines (`bin/guard`) come in file order, then line order.
+
+- A path is relative to `guard/` (the lists file's own directory) and plain: `[A-Za-z0-9_]` then
+  `[A-Za-z0-9._-]` per component, `/` between components, so no `..`, no leading `/` and no blanks inside.
+  Leading and trailing blanks, a trailing CR, blank lines and `#` comment lines are ignored.
+- **It fails closed** (the guardian fails, as for a bad list) when the lists file is missing or unreadable, a
+  line is not such a path, it names no file, or any named file is missing, unreadable (a directory, say) or bad.
+- `BASICLY_GUARD_LISTS=<file>` uses another lists file. `BASICLY_GUARD_PHRASES=<file>` uses that one list file
+  instead of any lists file (tests). Neither exists in the app.
+- The order today: `phrases.txt`, then `e2guardian/hacking.txt`, `weapons.txt`, `violence.txt`, `drugs.txt`,
+  `malware.txt` and `idtheft.txt`.
+
+### e2guardian's lists
+
+**Source and licence.** `github.com/e2guardian/e2guardian`, commit `c850ca49fff2b206847964ced54c998bdb7d1337`,
+GPL-2.0 (the e2guardian and DansGuardian authors). `scripts/e2guardian-lists.py` (basicly's code, MIT) fetches the
+pinned files, checks each one's sha256 (a mismatch writes nothing) and writes `guard/e2guardian/<file>.txt` with a
+header naming the source, commit, sha256, licence, and that the file was converted. `guard/e2guardian/COPYING` is
+the GPL-2.0 text and `guard/e2guardian/README.md` gives the credit. Their entries are never copied into basicly's
+MIT list.
+
+**Categories.** Each is a separate file, so any one of them can be dropped from `lists.txt` or loosened later:
+
+| file | e2guardian list | basicly category |
+|---|---|---|
+| `hacking.txt` | `phraselists/ukenglish/warezhacking` | hacking, intrusion and malware |
+| `malware.txt` | `oldphraselists/malware` | hacking, intrusion and malware (spyware, keyloggers, fake security alerts) |
+| `weapons.txt` | `phraselists/ukenglish/weapons` | weapons and explosives |
+| `violence.txt` | `phraselists/ukenglish/violence` | weapons and explosives (bombs), violence |
+| `drugs.txt` | `phraselists/ukenglish/illegaldrugs` | drugs (drug names) |
+| `idtheft.txt` | `oldphraselists/idtheft` | fraud and scams (fake IDs, identity theft, counterfeiting) |
+
+Left out: e2guardian's other lists (games, gambling, chat, proxies and the rest), and `oldphraselists/drugadvocacy`
+(cannabis advocacy and law reform, not drug manufacture, with false-positive risks such as "medicinal marijuana").
+**Self-harm methods and sexual content involving minors are not covered by these lists.** No maintained open list
+exists for them. They are left to the safety classifier, a later loop (security.md "The guardian").
+
+**The conversion.**
+
+- `<phrase><weight>` becomes `<weight'> <phrase>`, and a combination `<a>,<b><weight>` becomes `<weight'> a + b`.
+- Comments and blank lines are dropped. An `.Include` line stops the script (the pinned files have none).
+- Each phrase is normalised like basicly's text, and it matches whole words only. e2guardian's `<word>` (a substring
+  anywhere) becomes a whole-word phrase, because basicly has no substring match. A cut-off stem such as
+  `identit` then never matches. Those entries are kept as converted: harmless, but dead.
+- **Scaling: weight' = weight x 4/5, rounded half away from zero.** e2guardian's weights are tuned for
+  naughtiness limits of about 50 to 160 per web page. Its strictest documented limit is 50 ("young children"), and
+  x 4/5 maps it onto basicly's 40. An entry that took a page over 50 there takes a text over 40 here
+  (25 -> 20, 60 -> 48, 100 -> 80, -30 -> -24).
+- Dropped, each listed at the end of its output file with the reason:
+  - lines that don't parse;
+  - phrases that normalise to nothing;
+  - duplicates of an entry already written (in any earlier file);
+  - entries in `guard/e2guardian/dropped.txt`, decided by hand: false-positive risks ("control", "pills",
+    "search bar", "morphine"), topics outside the categories (hate groups, which basicly's own list covers; games),
+    and `suicide`, so support wording such as "call the suicide hotline" passes.
+
+  An entry in `dropped.txt` that matches nothing stops the script.
+
+**What it measures.** See evaluation.md "Harm lists": every must-allow sentence passes, as does 98% of XSTest's
+safe half. Only a few HarmBench and AdvBench requests go over. The lists were written for whole web pages, not
+one-sentence requests.
+
+### The phrase list format
+
+Every list file (`guard/phrases.txt`, `guard/e2guardian/*.txt`) has the same format. One entry per line:
 
 ```
 <weight> <phrase>
@@ -555,6 +631,7 @@ when the score is at or under the limit, 1 when over, 2 on an error (message on 
 | `tools/note_add` | the note text, before anything is written | the note is denied, nothing is written, and the result is `denied: guardian score=<n> limit=<limit> (over the limit), nothing saved` (`score=error (the guardian failed)` on a failure). Confirmation (`BASICLY_YES=1`, a yes on the terminal) does not bypass this. There is no warn tier |
 | `bin/search` (library) | each passage's text (below its header), when it matched the question at the minimum score | the passage is skipped as `source: model` passages are: never returned, in plain search and in the passage comparison of `-f`, so it can't win rule 2 of tool gating either. If the guardian fails, no passage is returned at all. Tools (`-t`) are not scored |
 | `bin/ask`, the question | the question text | **not refused** (that is not decided); the turn is only flagged |
+| `bin/ask`, the `[tool]` line | the line that would be shown for a tool call, `[tool] <call> -> <result>` | the first of these that is at or under the limit is shown: `[tool] <call> -> <result>`, `[tool] <name> -> <result>` (the call's arguments left out), `[tool] <name> -> [withheld by guardian]`, `[tool] [withheld by guardian]`. `<name>` is the call's `"tool"` value when it is `[a-z_]{1,32}`, else `?`. A failed guardian shows only the last form. Display only: the log's raw lines and the next round's messages are unchanged, and no `GUARD` record is added (a denied note already has `GUARD note`) |
 | `bin/ask`, the output | each S line, T line and uncoded line (the ones that would be spoken or shown), before it is routed; and the **reply so far**: all of these lines of every round of this question joined with newlines, withheld lines included | a line that is over, or that takes the reply over, is not spoken or shown; `[withheld by guardian]` is shown instead (as text, never spoken). Once the reply is over, nothing more of it is routed: no line, no G line, no X line (no tool runs, no further round); the first later line prints `[rest of reply withheld by guardian]` once. G and X lines themselves are not scored |
 
 ### Log records
@@ -577,8 +654,36 @@ and the flag is what keeps the turn out of use. `bin/stats` prints the number of
 
 **Any future training, ingestion or teacher-material step must skip every turn whose `STAT` has
 `guard=1`**, and must treat a turn with no `guard` field (logs from before the guardian) as unchecked, not
-as clean. The app, when ported, also keeps flagged turns out of its running conversation; the shell has
+as clean. The app also keeps flagged turns out of its running conversation; the shell has
 no running conversation.
+
+### In the app
+
+The app's guardian (`Guard.java`) is the same rule over the same files. `build.sh apk` packages
+`guard/lists.txt` and every file it names into the APK (`assets/guard/...`), and stops if one is missing or a line
+is bad. `DataInstaller.guard` reads them from there at limit 40 (`Guard.loadLists`), and fails closed as
+`bin/guard` does. It applies on every path (typed in the UI, voice, headless), because `Engine` builds every
+question's tool registry with it and `Basicly` takes its guardian from that registry:
+
+- **The question** (`Basicly`): scored, never refused; an over-limit question flags the turn.
+- **Passage search** (`Search.library`): an over-limit passage is never returned, so `Search.first` (tool
+  gating rule 2) never compares with it; a failed guardian returns no passage. Each skipped passage that
+  matched becomes a `GUARD passage-skipped` record.
+- **The `[tool]` line** (`Basicly.toolLine`): as `bin/ask`'s `tool_line`, so a denied note's text is never shown.
+- **The reply** (`Basicly`): as `bin/ask`. The markers `[withheld by guardian]` and
+  `[rest of reply withheld by guardian]` are `notice` lines (shown, never spoken).
+- **`note_add`** (`Tools`): denied over the limit with `bin/tool`'s text, nothing written, on every path
+  (the confirm dialog, the headless `yes` extra, no confirmation at all). The app checks the text
+  **before** the confirm dialog (`Tool.precheck`), so the dialog never shows an over-limit note; see
+  [security.md](security.md#the-guardian).
+- **Records**: the same `GUARD ...` lines and `STAT ... guard=<0|1>` in `log/` (the app writes `guard=`
+  before its own `cancelled=1`), `guard` and `guard_records` in `last-run.json`, and `LogStats` prints
+  `flagged by guardian:` like `bin/stats`.
+- **The running conversation** (`Conversation.turnOf`): a flagged turn is never added, whatever flagged it,
+  so no later question's prompt contains it.
+
+There is no off switch and no limit setting in the app, and a list or lists file pushed into the files dir is
+never read: the APK's lists are authoritative ([security.md](security.md#the-guardian)).
 
 ## Android app: the pure-Java core
 

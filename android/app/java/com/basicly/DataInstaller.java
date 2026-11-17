@@ -11,6 +11,8 @@ import java.util.List;
  * Installs basicly's data from the APK's assets into the app's external files dir:
  * library/*.txt only when missing (a passage the user added, edited or pushed is never overwritten),
  * prompts/prefix.txt and grammar/lines.gbnf always refreshed (they are part of the app, like code).
+ * The guardian's lists (guard/lists.txt and the files it names) are NOT installed: {@link #guard} reads them straight
+ * from the APK, so a file pushed into the files dir can never weaken them.
  * Pure Java: the asset side is an interface (Android's AssetManager in the app, a folder in tests).
  */
 public final class DataInstaller {
@@ -24,6 +26,25 @@ public final class DataInstaller {
     }
 
     private DataInstaller() {}
+
+    /**
+     * The app's guardian: the APK's own guard/lists.txt and every list file it names (basicly/guard/, packaged by
+     * build.sh: basicly's phrases.txt and e2guardian's lists) at {@link Guard#DEFAULT_LIMIT}. The APK's lists are
+     * authoritative: they are read from the assets only, never from the (user-writable) files dir, and no setting or
+     * intent extra changes them or the limit. A missing or bad lists file or list file gives a failed guardian, which
+     * fails closed (every note denied, no passage returned, every output line withheld).
+     */
+    public static Guard guard(Assets assets) {
+        String lists;
+        try (InputStream in = assets.open(Guard.LISTS)) {
+            lists = Text.read(in);
+        } catch (IOException | RuntimeException e) {
+            return Guard.failed("cannot read the lists file " + Guard.LISTS + " from the APK", Guard.DEFAULT_LIMIT);
+        }
+        return Guard.loadLists(lists, "assets/" + Guard.LISTS, "assets/guard", p -> {
+            try (InputStream in = assets.open("guard/" + p)) { return Text.read(in); }
+        }, Guard.DEFAULT_LIMIT);
+    }
 
     /** Returns what was written, as relative paths. */
     public static List<String> install(Assets assets, File root) throws IOException {

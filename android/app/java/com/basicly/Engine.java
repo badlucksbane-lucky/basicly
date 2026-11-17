@@ -76,6 +76,7 @@ final class Engine {
     private boolean installed;
     private Graphviz.Sink graphics;      // M4: Graphviz in the isolated :gv process (GvClient) + CanvasRaster
     private RunReport current;           // the report being filled by the running question
+    private Guard guard;                 // the guardian: the APK's phrase list (DataInstaller.guard), set by ensureInstalled
 
     private volatile boolean modelReady;
     private volatile Listener listener;
@@ -337,7 +338,7 @@ final class Engine {
                 ensureInstalled();
                 r.systemInfo = systemInfo;
                 String prefix = Text.read(new File(filesDir, DataInstaller.PREFIX));
-                Tools tools = Tools.standard(libraryDir(), clock, device);
+                Tools tools = Tools.standard(libraryDir(), clock, device, guard);   // the APK's guardian, every path
                 Confirmation dlg = dialog ? new Confirmation(new Confirmation.Asker() {
                     @Override public boolean show(String name, String json, Confirmation.Answer a) {
                         Confirmation.Asker x = asker;
@@ -608,6 +609,11 @@ final class Engine {
         }, filesDir);
         Log.i(TAG, "data in " + filesDir + ", installed: " + wrote);
         graphics = new Graphviz.Sink(new File(filesDir, "out"), clock, gv, new CanvasRaster(), new Graphviz.Limits());
+        guard = DataInstaller.guard(new DataInstaller.Assets() {
+            @Override public String[] list(String dir) throws IOException { return assets.list(dir); }
+            @Override public InputStream open(String path) throws IOException { return assets.open(path); }
+        });
+        Log.i(TAG, guard.failed() ? "guardian FAILED (fails closed): " + guard.error : "guardian: the APK's " + Guard.PHRASES + ", limit " + guard.limit);
         installed = true;
     }
 

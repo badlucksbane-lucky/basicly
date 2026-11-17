@@ -18,6 +18,8 @@ import java.util.List;
 public final class GatingTest {
     private static int passed, failed;
     private static File root, work;
+    /** The real guardian: basicly's guard/phrases.txt at the default limit (the APK packages the same file). */
+    static Guard G;
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-04T09:05:03Z"), ZoneId.of("UTC"));
 
     private static void check(String name, boolean ok) {
@@ -31,6 +33,7 @@ public final class GatingTest {
 
     public static void main(String[] args) throws Exception {
         root = new File(args[0]);
+        G = Guard.load(new File(root, Guard.PHRASES), Guard.DEFAULT_LIMIT);
         work = new File(args[1]);
         work.mkdirs();
         units();
@@ -52,7 +55,7 @@ public final class GatingTest {
 
     // ---- the rule itself ----
     private static void units() {
-        List<Tools.Tool> std = Tools.standard(new File(work, "unused-lib"), CLOCK).all();
+        List<Tools.Tool> std = Tools.standard(new File(work, "unused-lib"), CLOCK, null, G).all();
         // both sides of the threshold (3 * covered >= 2 * terms)
         eq("1 of 1 -> forced", List.of("now"), first(std, "what time is it"));
         eq("2 of 2 -> forced (week is a now word)", List.of("now"), first(std, "what day of the week is it"));
@@ -114,7 +117,7 @@ public final class GatingTest {
         File[] src = new File(root, "library").listFiles();
         if (src != null) for (File f : src) if (f.getName().endsWith(".txt")) Text.writeAtomic(new File(lib, f.getName()), Text.read(f));
         File log = new File(work, name + "-log"); rm(log);
-        return new Basicly(lib, log, Tools.standard(lib, CLOCK), Text.read(new File(root, "prompts/prefix.txt")), m, null,
+        return new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), Text.read(new File(root, "prompts/prefix.txt")), m, null,
                 new Graphics.DotFileSink(new File(work, name + "-out"), CLOCK), null, CLOCK);
     }
     private static void rm(File f) {

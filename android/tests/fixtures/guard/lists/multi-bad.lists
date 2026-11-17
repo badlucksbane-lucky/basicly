@@ -1,0 +1,3 @@
+# the second file has a bad line: fails closed
+fx.txt
+bad1.txt

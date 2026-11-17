@@ -1,0 +1,7 @@
+# the shell suite's fixture list (basicly/tests/run.sh, guardian section), verbatim
+10 badword
+5 two words
+-8 badword cure
+30 alpha + beta
+-5 gamma + delta + epsilon
+1 tick

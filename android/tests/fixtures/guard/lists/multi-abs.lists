@@ -1,0 +1,2 @@
+# an absolute path: fails closed
+/etc/hostname

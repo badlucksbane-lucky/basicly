@@ -87,6 +87,9 @@ Every question writes this report. A failed run still writes it, with `error` se
 
 - `source`, `question`, `settings{grammar,open,allow_confirm,max_tokens,temperature}`.
 - `declined`, `passages`, `tools_offered`.
+- `guard`: the guardian flagged this turn (`STAT guard=1`); `guard_records`: its `GUARD` log records without
+  the `GUARD ` prefix (`question score=50`, `passage-skipped id=<id> score=<n>`,
+  `output line=<k> score=<n> reply=<n>`, `note score=<n>`). See [The guardian](#the-guardian).
 - `lines[{channel,text}]`, with channels `speech text tool graphics decline notice`.
 - `model_lines`: every non-empty model line, as logged.
 - `format_ok`: all lines coded, and the first is S.
@@ -135,7 +138,8 @@ permission is needed, and `adb push`/`adb shell` can read and write it.
 |---|---|
 | `library/*.txt` | The passages. Installed from the APK on start **only when missing**: a passage you added, pushed or edited is never overwritten (a shipped passage you delete comes back on the next start). Add one with `adb push my-fact.txt /sdcard/Android/data/com.basicly/files/library/` (same format as `basicly/library`: header, blank line, text); it is searched on the next question. `note_add` writes `note-YYYYmmdd-HHMMSS.txt` here |
 | `prompts/prefix.txt`, `grammar/lines.gbnf` | Refreshed from the APK on every start (they are part of the app); read at every question |
-| `log/YYYYMMDD.log` | bin/ask's log format exactly (`== ts`, `Q`, `P`, each model line, `R`, `STAT ...` / `STAT declined=1`); `bin/stats` reads it |
+| (none) `guard/` | The guardian's lists are **not** here: the app reads `guard/lists.txt` and the files it names from the APK only, and any of them pushed into this dir is ignored ([The guardian](#the-guardian)) |
+| `log/YYYYMMDD.log` | bin/ask's log format exactly (`== ts`, `Q`, `GUARD ...`, `P`, each model line, `R`, `STAT ... guard=<0|1>` / `STAT declined=1 guard=<0|1>`); `bin/stats` reads it |
 | `out/<yyyyMMdd-HHmmss>-<n>.{dot,xdot,png}` | Diagrams (G channel): the DOT as written, Graphviz's xdot output, the PNG |
 | `last-dot.json`, `last-gvraw.json`, `last-gvfuzz.json` | Reports from the M4 test extras (`dot`/`dot_file`, `gv_raw`, `gv_fuzz`) |
 | `models/*.gguf` | The model(s) (`push-model.sh`) |
@@ -148,6 +152,24 @@ To read the stats, run
 `adb pull /sdcard/Android/data/com.basicly/files/log/ ./applog && BASICLY_LOG_DIR=./applog bin/stats`.
 `bin/stats` is awk only. If you follow the cluster rule strictly, run it on the step node rather than on
 the conductor.
+
+## The guardian
+
+The app has the shell's guardian (the rule: [architecture.md](architecture.md#guardian); the app's wiring:
+[architecture.md](architecture.md#in-the-app)), on every path: typed, voice and headless.
+
+- A passage whose text is over the limit is never found or given to the model (an `adb push`ed one too).
+- A `note_add` over the limit is denied and nothing is written, even with `--ez yes true`; in the UI the
+  confirm dialog isn't even shown for it.
+- An over-limit S or T line shows `[withheld by guardian]` and isn't spoken; once the reply as a whole is
+  over, the rest shows `[rest of reply withheld by guardian]` once, and no diagram is drawn and no tool
+  runs.
+- The question is scored too; an over-limit question is still answered but flags the turn.
+- A flagged turn has `GUARD` records and `STAT ... guard=1` in `log/`, `guard: true` in `last-run.json`,
+  and is kept out of the running conversation.
+
+There is no switch to turn it off or change its limit (40), and the list is the APK's own
+([security.md](security.md#the-guardian)). `tests/device-guard.sh` checks it on the phone.
 
 ## Model selection
 

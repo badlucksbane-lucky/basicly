@@ -51,7 +51,11 @@ compiles run on the workers.
 | `app/java/com/basicly/{Graphviz,Xdot}.java` | M4, pure Java: the G-channel sink (stricter check, limits, notices, the fuzz generator) and the xdot parser + 320x240 fit |
 | `app/java/com/basicly/{GvService,GvClient,GvNative,CanvasRaster}.java` | M4, Android: the isolated `:gv` process (watchdog), its binder client (timeouts, rebinding), the JNI declarations, the Canvas -> PNG painter |
 | `tests/run.sh` | Unit tests + shell-parity tests + basicly's own shell suite, run on the step node |
-| `tests/java/.../{PureLogicTest,CoreTest,TuningTest,GatingTest,M3Test,M4Test,ModelTrialTest,MockModel,ParityCli,Gbnf}.java` | `main()`-based tests (see "Tests") |
+| `app/java/com/basicly/Guard.java` | The guardian, pure Java: lib/guard.awk's rule over the APK's `guard/lists.txt` and the files it names (docs/architecture.md "Guardian") |
+| `tests/java/.../{PureLogicTest,CoreTest,TuningTest,GatingTest,M3Test,M4Test,GuardTest,ModelTrialTest,MockModel,ParityCli,Gbnf}.java` | `main()`-based tests (see "Tests") |
+| `tests/fixtures/guard/` | The guardian parity corpus (`corpus.txt`, 665 cases, several-file cases included), its lists (`lists/`) and bin/guard's output for it (`expected.txt`, made by `tests/guard-fixture.sh`) |
+| `tests/guard-fixture.sh` | Runs bin/guard over the corpus (regenerates `expected.txt` on the Pi; `run.sh` reruns it on the step node and compares) |
+| `tests/device-guard.sh` | The guardian on the device (part of `build.sh device-test`): a pushed over-limit passage skipped, a crude headless note denied with made-up guardian extras, a clean question answered |
 | `tests/parity-questions.txt` | 96 questions for the search parity test (20 added in M3 for the device-state rule) |
 | `tests/device-stop.sh` | On-device regression test (`build.sh device-test`): headless runs of the installed app; replies must end by themselves |
 | `tests/device-m3.sh` | M3 on the device (part of `build.sh device-test`): battery/disk vs dumpsys/df, TTS, mute, TTS failure, cancel, voice |
@@ -288,6 +292,11 @@ build.sh test       # ships ALL of basicly/ to the step node (step-build.sh) and
      - `Confirmation`: allow, deny, first answer wins, timeout, cancel while waiting, no screen, and a
        throwing dialog; also through `Basicly.ask` with note_add.
      - `VoiceText`, and the new `last-run.json` fields (read back with jq).
+   - `GuardTest` (~130 checks): the guardian. Parity with `bin/guard` over the 665-case corpus (score, over flag
+     and matched entries, errors, off, at the limit and limit+1); the APK's list and its failure modes; no
+     guardian extra or setting; passage search and tool gating rule 2; note_add on every confirmation path;
+     withheld S/T lines and the cumulative stop through `Basicly.ask`; the GUARD records and `STAT guard=`;
+     flagged turns kept out of `Conversation`; LogStats' flagged count.
    - `M4Test` (~290 checks):
      - the xdot parser on the real library's output (`tests/fixtures/xdot/`, rendered on the Pixel):
        labels, ops, UTF-8 byte counts, gradients, and URL/href passed through but not drawn;
@@ -334,7 +343,7 @@ libai-chat.so and 4 in libbasicly-gv.so.
 ### On the device
 
 ```
-build.sh device-test   # = tests/device-stop.sh + tests/device-m3.sh + tests/device-m4.sh, from the conductor over adb, against the INSTALLED app
+build.sh device-test   # = tests/device-stop.sh + tests/device-m3.sh + tests/device-m4.sh + tests/device-guard.sh, from the conductor over adb, against the INSTALLED app
 tests/device-dialog.sh # the confirm dialog, driven through the UI (not part of device-test: it types into the screen)
 ```
 

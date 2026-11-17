@@ -16,7 +16,10 @@
 #   device-test  tests/device-stop.sh: headless runs of the INSTALLED app on the Pixel, checks that replies
 #            end by themselves under the grammar; then tests/device-m3.sh: speech, mute, TTS failure, cancel,
 #            voice input paths, battery/disk vs dumpsys/df; then tests/device-m4.sh: the G channel (render, refusals,
-#            limits, pathological layouts, file access, crashers, 200-input fuzz) (no compiling; adb + jq on the Pi)
+#            limits, pathological layouts, file access, crashers, 200-input fuzz); then tests/device-guard.sh: the
+#            guardian (a pushed over-limit passage skipped, a crude headless note denied and its [tool] line clean, a
+#            hacking question flagged by e2guardian's lists, a clean question answered)
+#            (no compiling; adb + jq on the Pi)
 #
 # Config : basicly/local.env (git-ignored; see basicly/local.env.example and scripts/local-env.sh).
 # Source : $BASICLY_SRC_DIR/llama.cpp (LLAMA_SRC), upstream ggml-org/llama.cpp pinned to $PIN, plus
@@ -62,7 +65,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     all|native|gv|apk|test|install|device-test) CMD="$1" ;;
     --reconfigure) RECONF=1 ;;
-    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac; shift
 done
@@ -273,6 +276,21 @@ distcc_report() {
 }
 
 # ---- 3. APK on the step node ------------------------------------------------------------------------
+# the list files guard/lists.txt names, as paths under basicly/ ("guard/<name>"), one per line, in order; the same
+# line rule as lib/guard.awk. A bad line, a missing file or no file at all stops the build (the APK would fail closed).
+guard_files() {
+  local b="$1" line n=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    [[ "$line" =~ ^[[:blank:]]*(#|$) ]] && continue
+    line="${line#"${line%%[![:blank:]]*}"}"; line="${line%"${line##*[![:blank:]]}"}"
+    [[ "$line" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$ ]] || { echo "guard/lists.txt: not a relative list file path: $line" >&2; return 1; }
+    [ -f "$b/guard/$line" ] || { echo "guard/lists.txt names a missing file: guard/$line" >&2; return 1; }
+    printf 'guard/%s\n' "$line"; n=$((n + 1))
+  done < "$b/guard/lists.txt"
+  [ "$n" -gt 0 ] || { echo "guard/lists.txt names no list file" >&2; return 1; }
+}
+
 apk() {
   [ -f "$SO" ] || { echo "no native library at $SO (run: build.sh native)" >&2; exit 2; }
   [ -f "$GV_SO" ] || { echo "no Graphviz library at $GV_SO (run: build.sh gv)" >&2; exit 2; }
@@ -284,10 +302,14 @@ apk() {
   cp -r "$HERE/app/java" "$A/basicly-apk/java"
   # basicly's data, straight from basicly/ (the single source of truth) into the APK's assets/
   local B="$HERE/.."
-  mkdir -p "$A/basicly-apk/assets/library" "$A/basicly-apk/assets/prompts" "$A/basicly-apk/assets/grammar"
+  mkdir -p "$A/basicly-apk/assets/library" "$A/basicly-apk/assets/prompts" "$A/basicly-apk/assets/grammar" "$A/basicly-apk/assets/guard"
   cp "$B"/library/*.txt "$A/basicly-apk/assets/library/"
   cp "$B/prompts/prefix.txt" "$A/basicly-apk/assets/prompts/"
   cp "$B/grammar/lines.gbnf" "$A/basicly-apk/assets/grammar/"
+  # the guardian's lists: guard/lists.txt and every file it names (read from the APK only, never installed)
+  local GUARD_FILES; GUARD_FILES="$(guard_files "$B")" || exit 1
+  cp "$B/guard/lists.txt" "$A/basicly-apk/assets/guard/"
+  for f in $GUARD_FILES; do mkdir -p "$(dirname "$A/basicly-apk/assets/$f")"; cp "$B/$f" "$A/basicly-apk/assets/$f"; done
   "$NDK/bin/llvm-strip" --strip-unneeded -o "$A/basicly-apk/lib/arm64-v8a/libai-chat.so" "$SO"
   "$NDK/bin/llvm-strip" --strip-unneeded -o "$A/basicly-apk/lib/arm64-v8a/libbasicly-gv.so" "$GV_SO"
   cat > "$A/basicly-apk/make-apk.sh" <<EOF
@@ -312,7 +334,7 @@ EOF
   local apkf="$A/out/basicly.apk"
   unzip -l "$apkf" | grep -E 'classes.dex|libai-chat.so|libbasicly-gv.so|AndroidManifest|assets/' || { echo "APK incomplete" >&2; exit 1; }
   unzip -l "$apkf" | grep -q ' lib/arm64-v8a/libbasicly-gv.so$' || { echo "APK lacks lib/arm64-v8a/libbasicly-gv.so" >&2; exit 1; }
-  for f in assets/prompts/prefix.txt assets/grammar/lines.gbnf $(cd "$B" && ls library/*.txt | sed 's|^|assets/|'); do
+  for f in assets/prompts/prefix.txt assets/grammar/lines.gbnf assets/guard/lists.txt $(printf '%s\n' $GUARD_FILES | sed 's|^|assets/|') $(cd "$B" && ls library/*.txt | sed 's|^|assets/|'); do
     unzip -l "$apkf" | grep -q " $f\$" || { echo "APK lacks $f" >&2; exit 1; }
   done
   # stamp: llama.cpp source (pinned, patched), this checkout, and the toolchains
@@ -343,6 +365,6 @@ case "$CMD" in
   test) tests ;;
   install) install_apk ;;
   device-test) BASICLY_ADB_SERIAL="$ADB_SERIAL" "$HERE/tests/device-stop.sh" && BASICLY_ADB_SERIAL="$ADB_SERIAL" "$HERE/tests/device-m3.sh" \
-                 && BASICLY_ADB_SERIAL="$ADB_SERIAL" "$HERE/tests/device-m4.sh" ;;
+                 && BASICLY_ADB_SERIAL="$ADB_SERIAL" "$HERE/tests/device-m4.sh" && BASICLY_ADB_SERIAL="$ADB_SERIAL" "$HERE/tests/device-guard.sh" ;;
   all) native; apk; tests ;;
 esac

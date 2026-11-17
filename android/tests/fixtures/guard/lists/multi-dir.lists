@@ -1,0 +1,2 @@
+# a directory, not a file: fails closed
+sub

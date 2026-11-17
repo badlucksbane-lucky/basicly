@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The guardian: scores the text on stdin against the weighted phrase list (guard/phrases.txt).
+# The guardian: scores the text on stdin against the weighted phrase lists (guard/lists.txt names them).
 #   printf '%s' "some text" | bin/guard
 # Prints "score=<n> limit=<limit> over=<0|1>" (plus " off=1" when BASICLY_GUARD=0), then one
 # "<weight><TAB><count><TAB><entry>" line per entry that scored, in list order.

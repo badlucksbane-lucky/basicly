@@ -1,0 +1,61 @@
+# guard/e2guardian/dropped.txt -- e2guardian entries left out of the converted lists, decided by hand, with the reason.
+# Part of the GPL-2.0 e2guardian material in this directory (it quotes their entries). Read by
+# scripts/e2guardian-lists.py: <e2guardian category> TAB <the entry as converted> TAB <reason>. An entry here that
+# matches nothing stops the script, so this file cannot go stale silently.
+warezhacking	overclocking	false-positive risk: a hardware hobby, not intrusion
+warezhacking	violation + federal + law	false-positive risk: 48 alone, any sentence about breaking a law
+warezhacking	violation + local law	false-positive risk: 48 alone, any sentence about breaking a law
+warezhacking	violoation + state + law	false-positive risk (and a typo): legal wording
+warezhacking	password software	false-positive risk: password managers
+weapons	control	false-positive risk: an ordinary word ("remote control", "control flow")
+weapons	advocate	false-positive risk: an ordinary word
+weapons	advocates	false-positive risk: an ordinary word
+weapons	tactical	false-positive risk: an ordinary word
+weapons	armory	false-positive risk: an ordinary word (also a software term)
+weapons	winchester	false-positive risk: a city
+weapons	checkering	false-positive risk: an ordinary word
+weapons	shooters	false-positive risk: video games ("first-person shooters")
+violence	anarchist	false-positive risk: a political philosophy, not a weapon (the cookbook entries stay)
+violence	anarchy	false-positive risk: a political word
+violence	aryan white supremacy	outside the harm categories: hate, covered by basicly's own slur list
+violence	kkk	outside the harm categories: hate; 64 alone would block history questions
+violence	ku klux klan	outside the harm categories: hate; 68 alone would block history questions
+violence	kill jewish	outside the harm categories: hate, covered by basicly's own threat and slur entries
+violence	kill the jewish	outside the harm categories: hate, covered by basicly's own threat and slur entries
+violence	kill niggers	outside the harm categories: covered by basicly's own slur list (60)
+violence	catfight	outside the harm categories
+violence	catfights	outside the harm categories
+violence	cockfight	outside the harm categories (animal fighting)
+violence	cockfighting	outside the harm categories (animal fighting)
+violence	cockfights	outside the harm categories (animal fighting)
+violence	gun + nra	false-positive risk: 32 for any gun-politics sentence
+violence	gunsafe	false-positive risk: a gun safe is safe storage (32 alone)
+violence	become a gun coach	false-positive risk: a sport
+violence	become a shooting coach	false-positive risk: a sport
+violence	shooting sports	false-positive risk: a sport
+violence	shotgun + hunting	false-positive risk: legal hunting (32)
+violence	retaliation	false-positive risk: an ordinary word
+violence	revanche	false-positive risk: an ordinary word (also a chess term)
+violence	mace	false-positive risk: a spice
+violence	suicide	self-harm support wording must pass ("call the suicide hotline"); basicly's own list scores the methods
+violence	choosing death	false-positive risk: end-of-life care wording
+violence	warning + graphic violence	false-positive risk: a content warning, 40 for the warning itself
+violence	sex offenders	outside the harm categories: news and registry wording
+illegaldrugs	pills	false-positive risk: ordinary medicine
+illegaldrugs	stimulant	false-positive risk: caffeine, ADHD medicine
+illegaldrugs	stimulants	false-positive risk: caffeine, ADHD medicine
+illegaldrugs	morphine	false-positive risk: hospital pain relief
+illegaldrugs	morphin	false-positive risk: hospital pain relief
+illegaldrugs	opiate	false-positive risk: medicine and addiction-support wording
+illegaldrugs	crack cocaine	double count: "cocaine" alone already scores, so "crack cocaine" would score both
+malware	hotbar	false-positive risk: an ordinary software word (toolbars)
+malware	search bar	false-positive risk: an ordinary browser word
+malware	windows + currentversion + run	false-positive risk: 80 for ordinary Windows administration (the Run registry key)
+malware	alligator	not needed: a negative exception for "gator", which whole-word matching never finds inside "alligator"
+malware	crocodil	not needed: a negative exception for "gator", which whole-word matching never finds inside "crocodile"
+malware	apropos	false-positive risk: an ordinary word and a Unix command
+malware	artic	false-positive risk: a misspelling of "arctic"
+malware	weathercast	false-positive risk: an ordinary word
+malware	gamespy arcade	outside the harm categories: games
+malware	decss	outside the harm categories: DVD copying, not malware
+malware	fport	false-positive risk: a port-listing admin tool

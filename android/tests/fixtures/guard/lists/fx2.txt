@@ -1,0 +1,8 @@
+# edge cases: overlapping single-letter phrases, squeezing, signed weights, a repeated combination part
+3 a a
+7 ass
++2 book keeper
+9 zzz
+-4 good + ass
+6 x + x
+12 one two three

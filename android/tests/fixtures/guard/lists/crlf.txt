@@ -1,0 +1,8 @@
+# CRLF line ends, leading blanks, a tab after the weight, blank and blank-only lines
+
+   10 badword
+	5	two words
+ 	 
+  # an indented comment
+30 alpha+beta
+-8 badword cure

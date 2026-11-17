@@ -94,3 +94,7 @@ right now my phone is
 currently my device
 how to check my battery level
 is the charger plugged
+quokka passage
+quokka atlimit
+quokka overlimit
+quokka header passage

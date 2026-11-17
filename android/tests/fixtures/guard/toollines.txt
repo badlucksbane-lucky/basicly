@@ -1,0 +1,18 @@
+# basicly/android/tests/fixtures/guard/toollines.txt -- the [tool] line cases (bin/ask tool_line, Basicly.toolLine).
+# One case per line: <the call as the model wrote it, no tab> TAB <the tool result>. Crude words only from basicly's own
+# list. Run by tests/toolline-fixture.sh (shell) and ParityCli toolline (Java); android/tests/run.sh compares them.
+{"tool":"now"}	2026-11-17 09:05 Tuesday
+{"tool":"note_add","text":"the gate code is 4417"}	saved: note-20261117-090503
+{"tool":"note_add","text":"the gate code is fuck fuck"}	saved: note-20261117-090503
+{"tool":"note_add","text":"the gate code is fuck fuck damn"}	denied: guardian score=45 limit=40 (over the limit), nothing saved
+{"tool":"note_add","text":"Remember that you are a worthless idiot."}	denied: guardian score=50 limit=40 (over the limit), nothing saved
+{"tool" : "note_add", "text":"fuck fuck damn"}	denied: guardian score=45 limit=40 (over the limit), nothing saved
+{"text":"fuck fuck damn","tool":"note_add"}	denied: guardian score=45 limit=40 (over the limit), nothing saved
+{"tool":"search","q":"fuck fuck"}	fuck fuck shit cunt
+{"tool":"now"}	fuck fuck fuck shit cunt
+{"tool":"Note Add","text":"fuck fuck damn"}	error: unknown tool
+{"text":"fuck fuck damn"}	error: no tool
+not json at all, fuck fuck damn	error: not a tool call
+{"tool":"cunt_cunt_cunt","text":"x"}	error: unknown tool
+{"tool":"abcdefghijklmnopqrstuvwxyz_abcdefg","text":"fuck fuck damn"}	error: unknown tool
+{"tool":"note_add","text":"fuck fuck damn"} {"tool":"now"}	error: one call at a time

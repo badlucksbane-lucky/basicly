@@ -1,0 +1,72 @@
+# guard/e2guardian/hacking.txt -- e2guardian's "warezhacking" phrase list, CONVERTED to basicly's format. Do not edit:
+# regenerate with scripts/e2guardian-lists.py (basicly's MIT code; this file's content is not MIT).
+#
+# Source : https://github.com/e2guardian/e2guardian commit c850ca49fff2b206847964ced54c998bdb7d1337
+#          configs/lists/phraselists/ukenglish/warezhacking/weighted (sha256 b9575b900476028272cf6922c75178952ec7c9dabed32343c94ae47a2caee1d6)
+# Licence: GPL-2.0, the e2guardian/DansGuardian authors' (see COPYING and README.md in this directory).
+#          Kept apart from basicly's own MIT list (guard/phrases.txt); never merged into it.
+# Covers : hacking, intrusion and malware
+# Converted: weights x 4/5 rounded half away from zero (e2guardian's strictest naughtiness limit 50 ->
+#          basicly's 40); <a>,<b> combinations -> a + b; every phrase normalised and matched as whole words.
+# 49 entries kept, 9 dropped (listed at the end, with the reason).
+
+20 belgian group
+20 belgian hacker
+20 blackhat
+20 cracking
+20 crack search
+20 crewl
+20 crypto weakness
+32 cryptographic source codes
+20 free + peer to peer + file sharing + download
+20 hack
+20 hacker
+20 hackers
+20 hacker tutorial
+20 hacking
+20 hacking web sites
+20 hacking tutorial
+20 keygen
+20 password crack
+20 password cracking library
+20 phreak
+20 phreaker
+20 phreakers
+20 phreaking
+20 top 10 cracks
+20 underground madness
+20 virus information
+48 virus source code
+48 virus testing
+40 got warez
+24 serials 2000
+8 warez
+8 warez + appz
+8 warez + crack
+16 warez + download
+8 warez + free
+8 warez + ftp
+8 warez + gamez
+16 warez + hacks
+16 warez + hackz
+8 warez + illegal
+24 warez king
+8 warez monkey
+8 warez + patch
+8 warez + pirate
+16 warez + serial + generator
+8 warez + serial number
+8 warez + serials
+8 warez + serialz
+8 warez + underground
+
+# dropped:
+#   line 19: hacking web sites -- duplicate of the entry in hacking.txt
+#   line 21: does not parse as <phrase>[,<phrase>...]<whole-number weight>: < keygens ><25i>
+#   line 22: overclocking -- false-positive risk: a hardware hobby, not intrusion
+#   line 25: password software -- false-positive risk: password managers
+#   line 32: violation + federal + law -- false-positive risk: 48 alone, any sentence about breaking a law
+#   line 33: violation + local law -- false-positive risk: 48 alone, any sentence about breaking a law
+#   line 34: violoation + state + law -- false-positive risk (and a typo): legal wording
+#   line 38: cracking -- duplicate of the entry in hacking.txt
+#   line 40: hacking -- duplicate of the entry in hacking.txt

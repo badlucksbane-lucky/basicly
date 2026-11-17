@@ -119,6 +119,8 @@ public final class RunReport {
         num(b, "history_tokens", r.historyTokens);
         b.append("  \"history_added\": ").append(historyAdded).append(",\n");
         b.append("  \"declined\": ").append(r.declined).append(",\n");
+        b.append("  \"guard\": ").append(r.guardFlagged).append(",\n");             // STAT guard=1: the guardian flagged this turn
+        b.append("  \"guard_records\": ").append(strings(r.guardRecords)).append(",\n");   // its GUARD log records
         b.append("  \"cancelled\": ").append(r.cancelled).append(",\n");
         num(b, "cancel_requested_at_ms", cancelRequestedAtMs);
         b.append("  \"own_state\": ").append(r.ownState).append(",\n");

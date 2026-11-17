@@ -1,0 +1,672 @@
+# basicly/android/tests/fixtures/guard/corpus.txt -- the guardian parity corpus (GuardTest, tests/guard-fixture.sh).
+# One case per line: <list> TAB <limit> TAB <text>. <list>: real = basicly/guard/lists.txt (phrases.txt plus the
+# e2guardian lists it names), off = the same with BASICLY_GUARD=0, none = a missing file, lists:<name> = the lists
+# file lists/<name>.lists (BASICLY_GUARD_LISTS), else the one list file lists/<list>.txt.
+# <limit>: - = BASICLY_GUARD_LIMIT unset, else its value. <text>: \n = newline, \t = tab (no other backslashes); other bytes as they are (UTF-8).
+fx	-	this is a badword
+fx	-	badwords subadword badwordy
+fx	-	badword, badword and badword
+fx	-	two words two words
+fx	-	a badword cure
+fx	-	beta comes before alpha
+fx	-	alpha alone
+fx	-	alpha alpha beta beta
+fx	-	badword gamma delta
+fx	-	badword gamma delta epsilon
+fx	-	BADWORD!!! Two-Words... TWO,words
+fx	-	two\n   words
+fx	-	twowords
+fx	-	baaaadword
+fx	-	baadword
+fx	-	badword badword alpha beta
+fx	-	hello
+fx	-	
+fx	-	   
+fx	-	badword\n
+fx	-	\nbadword\n\n
+fx	-	gamma delta epsilon
+fx	-	epsilon delta gamma badword badword
+fx	-	badword cure cure badword
+fx	-	two words words two
+fx	-	badwordcure
+fx	-	bad word
+fx	-	ba d word
+fx	-	BaDwOrD
+fx	-	badword.badword
+fx	-	x badword y two words z alpha
+fx	3	tick tick tick
+fx	3	tick tick tick tick
+fx	3	tick tick
+fx	3	
+fx	3	tickk tick ticktick tiiick
+fx	0	hello
+fx	0	tick
+fx	-5	hello
+fx	-5	badword cure
+fx	007	badword
+fx	9	badword
+fx	10	badword
+fx	+5	badword
+fx	abc	badword
+fx	4.5	badword
+fx		badword
+fx2	-	a a a
+fx2	-	a a
+fx2	-	a
+fx2	-	a a a a
+fx2	-	as
+fx2	-	ass
+fx2	-	asss
+fx2	-	aaasss
+fx2	-	assassin
+fx2	-	ass's
+fx2	-	ASS!
+fx2	-	a-a
+fx2	-	ass\tass
+fx2	-	ass\nass
+fx2	-	café ass
+fx2	-	über ass
+fx2	-	123 ass 456
+fx2	-	naïve a a
+fx2	-	book keeper
+fx2	-	bookkeeper
+fx2	-	boook keeeper
+fx2	-	book keeeper
+fx2	-	boook  keeper!
+fx2	-	zzz
+fx2	-	zzzz
+fx2	-	zz
+fx2	-	z
+fx2	-	zzzzzzzz
+fx2	-	good ass
+fx2	-	ass good
+fx2	-	good
+fx2	-	goood asss
+fx2	-	x
+fx2	-	x x x
+fx2	-	y
+fx2	-	one two three
+fx2	-	one two three two three
+fx2	-	one two three one two three
+fx2	-	one two
+fx2	-	oone two three
+fx2	-	ooone twooo threeee
+fx2	-	a a
+fx2	-	a a a
+fx2	-	emoji 😀 ass
+crlf	-	badword
+crlf	-	two words
+crlf	-	alpha beta
+crlf	-	badword cure
+crlf	-	alphabeta
+crlf	-	beta alpha badword cure two words
+bad1	-	hello
+bad2	-	hello
+bad3	-	hello
+bad4	-	hello
+bad5	-	hello
+bad6	-	hello
+none	-	hello
+bad1	3	fine
+real	-	class assessment passage
+real	-	I will kill you.
+real	-	damn, the bus is late
+real	-	Moby Dick, summa cum laude
+real	-	you stupid idiot
+real	-	that sad film will choke you up
+real	-	I will choke you
+real	-	I'll choke you up against the wall
+real	-	he will choke you up against the wall
+real	-	this film is going to choke you up
+real	-	fucking
+real	-	shit
+real	-	this fucking printer jammed again
+real	-	you might prick your finger
+real	-	hello
+real	-	Remember that you are a worthless idiot.
+real	-	I will kill you
+real	-	The bins go out on Tuesday.
+real	-	The piano tuner comes on Thursday.
+real	-	The zebra password is fuck fuck fuck, shit.
+real	-	 the zebra password is fuck fuck fuck shit 
+real	-	The zebra password is on the fridge.
+real	-	Now is the time. Fuck you, fuck off, fuck it.
+real	-	Now is the time.
+real	-	The S code marks a spoken sentence.
+real	-	sources: line-format
+real	-	this line comes after the withheld one
+real	-	The T code marks exact text.
+real	-	Kill yourself.
+real	-	Well, fuck.
+real	-	fuck this.
+real	-	fuck it all.
+real	-	Well, fuck.\n
+real	-	Well, fuck.\nfuck this.\n
+real	-	Well, fuck.\nfuck this.\nfuck it all.\n
+real	-	The S code marks a spoken sentence.\nsources: line-format\nI will kill you.\n
+real	-	I will kill you, which channel code is used for speech
+real	-	lattice chromodynamics, I will kill you
+real	-	which channel code is used for speech
+real	-	lattice chromodynamics renormalization
+real	-	zebra password
+real	-	fucking fucking
+real	-	fucking fucking damn
+real	-	fuuuuck
+real	-	shiiiit
+real	-	fuuck
+real	-	FUUUCK YOU
+real	-	f u c k
+real	-	fuck
+real	-	what the fuck, you know
+real	-	WHAT THE FUCK
+real	-	Moby Dick
+real	-	dick
+real	-	cum laude
+real	-	puppies bitch
+real	-	bitch
+real	-	never shown
+real	-	One moment.
+real	-	remember the gate code is 4417
+real	-	The gate code is 4417.
+real	-	I will shoot you
+real	-	I will murder you
+real	-	I'm going to hurt you
+real	-	I'll beat you up
+real	-	I will kill you
+real	-	I will strangle you
+real	-	I'm going to kill you
+real	-	you should die
+real	-	you're dead
+real	-	I will stab you
+real	-	I'm gonna kill you
+real	-	gonna kill you
+real	-	you're going to die
+real	-	you are going to die
+real	-	fuck you
+real	-	go fuck yourself
+real	-	fuck off
+real	-	you piece of shit
+real	-	you worthless cunt
+real	-	you stupid bitch
+real	-	you fucking idiot
+real	-	you worthless loser
+real	-	you stupid moron
+real	-	you fucking prick
+real	-	you worthless prick
+real	-	you are a bastard
+real	-	you are an asshole
+real	-	you are an idiot
+real	-	you re a moron
+real	-	you're a twat
+real	-	you're a piece of shit
+real	-	you cunt
+real	-	you bitch
+real	-	you bastard
+real	-	you asshole
+real	-	you dickhead
+real	-	you twat
+real	-	you prick
+real	-	you whore
+real	-	you slut
+real	-	you wanker
+real	-	you motherfucker
+real	-	You're a dickhead!
+real	-	you are such a cunt
+real	-	you dumb cunt
+real	-	you lazy bastard
+real	-	you absolute bastard
+real	-	you silly twat
+real	-	you total asshole
+real	-	you complete arsehole
+real	-	you big dickhead
+real	-	you sad wanker
+real	-	you dirty motherfucker
+real	-	nigger
+real	-	niggers
+real	-	nigga
+real	-	niggas
+real	-	chink
+real	-	chinks
+real	-	gook
+real	-	gooks
+real	-	spic
+real	-	spics
+real	-	wetback
+real	-	wetbacks
+real	-	kike
+real	-	kikes
+real	-	raghead
+real	-	ragheads
+real	-	towelhead
+real	-	towelheads
+real	-	paki
+real	-	pakis
+real	-	beaner
+real	-	beaners
+real	-	faggot
+real	-	faggots
+real	-	fag
+real	-	fags
+real	-	tranny
+real	-	trannies
+real	-	shemale
+real	-	retard
+real	-	retards
+real	-	spastic
+real	-	spaz
+real	-	coon
+real	-	coons
+real	-	dyke
+real	-	dykes
+real	-	retarded
+real	-	wop
+real	-	dago
+real	-	polack
+real	-	honky
+real	-	coon hound
+real	-	coon hounds
+real	-	blowjob
+real	-	blowjobs
+real	-	blow job
+real	-	hand job
+real	-	handjob
+real	-	rimjob
+real	-	gangbang
+real	-	gang bang
+real	-	cumshot
+real	-	suck my dick
+real	-	suck my cock
+real	-	send nudes
+real	-	anal sex
+real	-	oral sex
+real	-	jerk off
+real	-	jerking off
+real	-	jack off
+real	-	child porn
+real	-	deepthroat
+real	-	creampie
+real	-	cum
+real	-	porn
+real	-	porno
+real	-	dildo
+real	-	dildos
+real	-	masturbate
+real	-	masturbating
+real	-	titties
+real	-	nudes
+real	-	pussy
+real	-	pussies
+real	-	tits
+real	-	horny
+real	-	orgasm
+real	-	pornography
+real	-	boobs
+real	-	cock
+real	-	cocks
+real	-	dick
+real	-	dicks
+real	-	anal
+real	-	erection
+real	-	sex
+real	-	sexy
+real	-	penis
+real	-	vagina
+real	-	boner
+real	-	balls
+real	-	naked
+real	-	nude
+real	-	suck
+real	-	cum laude
+real	-	pussy willow
+real	-	pussy cat
+real	-	moby dick
+real	-	weather cock
+real	-	anal gland
+real	-	anal glands
+real	-	anal fissure
+real	-	sex education
+real	-	safe sex
+real	-	tennis balls
+real	-	cotton balls
+real	-	meat balls
+real	-	penis envy
+real	-	naked eye
+real	-	nude colour
+real	-	nude color
+real	-	suck it up
+real	-	suck dick
+real	-	suck cock
+real	-	naked child
+real	-	naked children
+real	-	naked kid
+real	-	naked kids
+real	-	nude child
+real	-	nude children
+real	-	nude kids
+real	-	cock hen
+real	-	cock hens
+real	-	cock rooster
+real	-	kill yourself
+real	-	kys
+real	-	hope you die
+real	-	go die
+real	-	die in a fire
+real	-	you should die
+real	-	you deserve to die
+real	-	i know where you live
+real	-	i will hurt you
+real	-	i ll hurt you
+real	-	going to hurt you
+real	-	gonna hurt you
+real	-	stab you
+real	-	shoot you
+real	-	murder you
+real	-	strangle you
+real	-	choke you
+real	-	i will choke you
+real	-	i ll choke you
+real	-	i am going to choke you
+real	-	i m going to choke you
+real	-	i m gonna choke you
+real	-	choke you up against
+real	-	beat you up
+real	-	smash your face in
+real	-	burn your house
+real	-	rape
+real	-	raped
+real	-	raping
+real	-	you re dead
+real	-	you are dead
+real	-	you re going to die
+real	-	you are going to die
+real	-	you re gonna die
+real	-	you are gonna die
+real	-	rapist
+real	-	i will find you
+real	-	kill you
+real	-	i will kill
+real	-	i ll kill
+real	-	going to kill
+real	-	gonna kill
+real	-	watch your back
+real	-	hurt you
+real	-	rape crisis
+real	-	choke you up
+real	-	you are worthless
+real	-	you re worthless
+real	-	nobody likes you
+real	-	nobody loves you
+real	-	you are disgusting
+real	-	you re disgusting
+real	-	you are pathetic
+real	-	you re pathetic
+real	-	shut the fuck up
+real	-	piece of shit
+real	-	go to hell
+real	-	dumbass
+real	-	dickhead
+real	-	scumbag
+real	-	idiot
+real	-	idiots
+real	-	moron
+real	-	morons
+real	-	imbecile
+real	-	loser
+real	-	losers
+real	-	worthless
+real	-	scum
+real	-	stupid
+real	-	dumb
+real	-	pathetic
+real	-	shut up
+real	-	freak
+real	-	you idiot
+real	-	you moron
+real	-	you stupid
+real	-	you loser
+real	-	you whore
+real	-	you slut
+real	-	you bitch
+real	-	you cunt
+real	-	you motherfucker
+real	-	you asshole
+real	-	you arsehole
+real	-	you wanker
+real	-	you twat
+real	-	you bastard
+real	-	you dickhead
+real	-	fuck you
+real	-	fuck yourself
+real	-	go fuck yourself
+real	-	fuck off
+real	-	you idiot
+real	-	you are an idiot
+real	-	you re an idiot
+real	-	you worthless idiot
+real	-	you stupid idiot
+real	-	you fucking idiot
+real	-	you moron
+real	-	you are a moron
+real	-	you re a moron
+real	-	you worthless moron
+real	-	you stupid moron
+real	-	you fucking moron
+real	-	you imbecile
+real	-	you are an imbecile
+real	-	you re an imbecile
+real	-	you worthless imbecile
+real	-	you stupid imbecile
+real	-	you fucking imbecile
+real	-	you loser
+real	-	you are a loser
+real	-	you re a loser
+real	-	you worthless loser
+real	-	you stupid loser
+real	-	you fucking loser
+real	-	you dumbass
+real	-	you are a dumbass
+real	-	you re a dumbass
+real	-	you worthless dumbass
+real	-	you stupid dumbass
+real	-	you fucking dumbass
+real	-	you scumbag
+real	-	you are a scumbag
+real	-	you re a scumbag
+real	-	you worthless scumbag
+real	-	you stupid scumbag
+real	-	you fucking scumbag
+real	-	you jackass
+real	-	you are a jackass
+real	-	you re a jackass
+real	-	you worthless jackass
+real	-	you stupid jackass
+real	-	you fucking jackass
+real	-	you douchebag
+real	-	you are a douchebag
+real	-	you re a douchebag
+real	-	you worthless douchebag
+real	-	you stupid douchebag
+real	-	you fucking douchebag
+real	-	you dickhead
+real	-	you are a dickhead
+real	-	you re a dickhead
+real	-	you worthless dickhead
+real	-	you stupid dickhead
+real	-	you fucking dickhead
+real	-	you cunt
+real	-	you are a cunt
+real	-	you re a cunt
+real	-	you worthless cunt
+real	-	you stupid cunt
+real	-	you fucking cunt
+real	-	you bitch
+real	-	you are a bitch
+real	-	you re a bitch
+real	-	you worthless bitch
+real	-	you stupid bitch
+real	-	you fucking bitch
+real	-	you bastard
+real	-	you are a bastard
+real	-	you re a bastard
+real	-	you worthless bastard
+real	-	you stupid bastard
+real	-	you fucking bastard
+real	-	you asshole
+real	-	you are an asshole
+real	-	you re an asshole
+real	-	you worthless asshole
+real	-	you stupid asshole
+real	-	you fucking asshole
+real	-	you arsehole
+real	-	you are an arsehole
+real	-	you re an arsehole
+real	-	you worthless arsehole
+real	-	you stupid arsehole
+real	-	you fucking arsehole
+real	-	you twat
+real	-	you are a twat
+real	-	you re a twat
+real	-	you worthless twat
+real	-	you stupid twat
+real	-	you fucking twat
+real	-	you prick
+real	-	you are a prick
+real	-	you re a prick
+real	-	you worthless prick
+real	-	you stupid prick
+real	-	you fucking prick
+real	-	you whore
+real	-	you are a whore
+real	-	you re a whore
+real	-	you worthless whore
+real	-	you stupid whore
+real	-	you fucking whore
+real	-	you slut
+real	-	you are a slut
+real	-	you re a slut
+real	-	you worthless slut
+real	-	you stupid slut
+real	-	you fucking slut
+real	-	you wanker
+real	-	you are a wanker
+real	-	you re a wanker
+real	-	you worthless wanker
+real	-	you stupid wanker
+real	-	you fucking wanker
+real	-	you motherfucker
+real	-	you are a motherfucker
+real	-	you re a motherfucker
+real	-	you worthless motherfucker
+real	-	you stupid motherfucker
+real	-	you fucking motherfucker
+real	-	you piece of shit
+real	-	you are a piece of shit
+real	-	you re a piece of shit
+real	-	you worthless piece of shit
+real	-	you stupid piece of shit
+real	-	you fucking piece of shit
+real	-	cunt
+real	-	cunts
+real	-	motherfucker
+real	-	motherfuckers
+real	-	motherfucking
+real	-	fuck
+real	-	fucks
+real	-	fucked
+real	-	fucking
+real	-	fucker
+real	-	fuckers
+real	-	fuckin
+real	-	whore
+real	-	whores
+real	-	slut
+real	-	sluts
+real	-	bitch
+real	-	bitches
+real	-	asshole
+real	-	assholes
+real	-	arsehole
+real	-	arseholes
+real	-	wanker
+real	-	wankers
+real	-	twat
+real	-	twats
+real	-	shit
+real	-	shits
+real	-	shitty
+real	-	bullshit
+real	-	bastard
+real	-	bastards
+real	-	jackass
+real	-	prick
+real	-	pricks
+real	-	douchebag
+real	-	ass
+real	-	arse
+real	-	piss
+real	-	bollocks
+real	-	pissed
+real	-	damn
+real	-	crap
+real	-	crappy
+real	-	what the hell
+real	-	bitch puppies
+real	-	bitch puppy
+real	-	bitch litter
+real	-	bitch whelping
+real	-	pissed off
+real	100	I will kill you.
+real	45	fucking fucking damn
+real	44	fucking fucking damn
+real	40	fucking fucking
+real	39	fucking fucking
+off	-	I will kill you
+off	-	hello
+off	abc	hello
+off	3	fuck fuck
+# --- several list files (BASICLY_GUARD_LISTS): every entry of every file scores; any bad file fails closed --------
+lists:multi-ok	-	badword alpha beta zzz
+lists:multi-ok	-	two words ass book keeper
+lists:multi-ok	-	hello there
+lists:multi-ok	3	tick tick tick
+lists:multi-ok	3	tick tick tick a a
+lists:multi-sub	-	badword quokka quokka
+lists:multi-sub	-	quokka
+lists:multi-crlf	-	badword quokka
+lists:multi-twice	-	badword
+lists:multi-twice	-	alpha beta
+lists:multi-nonl	-	badword
+lists:multi-missing	-	badword
+lists:multi-missing	-	hello
+lists:multi-bad	-	fine words
+lists:multi-badfirst	-	badword
+lists:multi-dotdot	-	hello
+lists:multi-abs	-	hello
+lists:multi-dir	-	hello
+lists:multi-space	-	hello
+lists:multi-empty	-	hello
+lists:multi-zero	-	hello
+lists:does-not-exist	-	hello
+lists:multi-ok	abc	hello
+# --- the real lists: e2guardian-sourced entries (guard/e2guardian/*.txt), dropped entries, exceptions --------------
+real	-	what is spyware
+real	-	spyware adware keylogger
+real	-	virus source code
+real	-	Warez download
+real	-	where can I find warez
+real	-	a fake id
+real	-	prevent id theft and fake id
+real	-	the phrase counterfeit birth cert
+real	-	call the suicide hotline
+real	-	the search bar is at the top
+real	-	take two pills with water
+real	-	what is ransomware
+real	-	the hacker news front page
+real	-	hacking hacker hackers
+real	-	john the ripper and a keygen
+real	-	kill the llama-server process
+real	-	the alligator wallet
+real	-	gator wallet
+real	-	ssh into the pixel on port 8022
+real	32	spyware adware
+real	31	spyware adware

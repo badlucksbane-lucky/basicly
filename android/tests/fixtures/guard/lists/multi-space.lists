@@ -1,0 +1,3 @@
+# a name with a space in it: fails closed
+fx.txt
+fx 2.txt

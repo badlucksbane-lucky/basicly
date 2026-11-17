@@ -26,6 +26,8 @@ public final class TuningTest {
     private static int passed, failed;
     private static final List<Boolean> flags = new ArrayList<>();
     private static File root, work;
+    /** The real guardian: basicly's guard/phrases.txt at the default limit (the APK packages the same file). */
+    static Guard G;
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-04T09:05:03Z"), ZoneId.of("UTC"));
 
     private static void check(String name, boolean ok) {
@@ -39,6 +41,7 @@ public final class TuningTest {
 
     public static void main(String[] args) throws Exception {
         root = new File(args[0]);
+        G = Guard.load(new File(root, Guard.PHRASES), Guard.DEFAULT_LIMIT);
         work = new File(args[1]);
         work.mkdirs();
         grammar();
@@ -79,7 +82,7 @@ public final class TuningTest {
 
         // every grammar-valid call is accepted by Tools.call (never "bad tool call"); also written for bin/tool
         Random rnd = new Random(42);
-        Tools tools = Tools.standard(new File(work, "calls-lib"), CLOCK);
+        Tools tools = Tools.standard(new File(work, "calls-lib"), CLOCK, null, G);
         new File(work, "calls-lib").mkdirs();
         int n = 300, inGrammar = 0, accepted = 0;
         try (PrintWriter w = new PrintWriter(new File(work, "grammar-calls.txt"), StandardCharsets.UTF_8)) {
@@ -140,7 +143,7 @@ public final class TuningTest {
     // ---- the per-question grammar (ToolGrammar) ----
     private static void toolGrammar() throws Exception {
         String base = Text.read(new File(root, "grammar/lines.gbnf"));
-        Tools tools = Tools.standard(new File(work, "tg-lib"), CLOCK);
+        Tools tools = Tools.standard(new File(work, "tg-lib"), CLOCK, null, G);
         eq("argKeys: now has none", List.of(), ToolGrammar.argKeys(tools.get("now").desc));
         eq("argKeys: note_add", List.of("text"), ToolGrammar.argKeys(tools.get("note_add").desc));
         eq("argKeys: disk_usage", List.of("path"), ToolGrammar.argKeys(tools.get("disk_usage").desc));
@@ -349,7 +352,7 @@ public final class TuningTest {
     private static Basicly basicly(String name, Model m) throws IOException {
         File lib = lib(name + "-lib");
         File log = new File(work, name + "-log"); rm(log);
-        return new Basicly(lib, log, Tools.standard(lib, CLOCK), Text.read(new File(root, "prompts/prefix.txt")), m, null,
+        return new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), Text.read(new File(root, "prompts/prefix.txt")), m, null,
                 new Graphics.DotFileSink(new File(work, name + "-out"), CLOCK), null, CLOCK);
     }
     private static List<String> roles(List<Model.Msg> m) {

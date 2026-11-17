@@ -1,0 +1,3113 @@
+== 1
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 2
+score=0 limit=40 over=0
+exit=0
+== 3
+score=30 limit=40 over=0
+10	3	badword
+exit=0
+== 4
+score=10 limit=40 over=0
+5	2	two words
+exit=0
+== 5
+score=2 limit=40 over=0
+10	1	badword
+-8	1	badword cure
+exit=0
+== 6
+score=30 limit=40 over=0
+30	1	alpha + beta
+exit=0
+== 7
+score=0 limit=40 over=0
+exit=0
+== 8
+score=30 limit=40 over=0
+30	1	alpha + beta
+exit=0
+== 9
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 10
+score=5 limit=40 over=0
+10	1	badword
+-5	1	gamma + delta + epsilon
+exit=0
+== 11
+score=20 limit=40 over=0
+10	1	badword
+5	2	two words
+exit=0
+== 12
+score=5 limit=40 over=0
+5	1	two words
+exit=0
+== 13
+score=0 limit=40 over=0
+exit=0
+== 14
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 15
+score=0 limit=40 over=0
+exit=0
+== 16
+score=50 limit=40 over=1
+10	2	badword
+30	1	alpha + beta
+exit=1
+== 17
+score=0 limit=40 over=0
+exit=0
+== 18
+score=0 limit=40 over=0
+exit=0
+== 19
+score=0 limit=40 over=0
+exit=0
+== 20
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 21
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 22
+score=-5 limit=40 over=0
+-5	1	gamma + delta + epsilon
+exit=0
+== 23
+score=15 limit=40 over=0
+10	2	badword
+-5	1	gamma + delta + epsilon
+exit=0
+== 24
+score=12 limit=40 over=0
+10	2	badword
+-8	1	badword cure
+exit=0
+== 25
+score=5 limit=40 over=0
+5	1	two words
+exit=0
+== 26
+score=0 limit=40 over=0
+exit=0
+== 27
+score=0 limit=40 over=0
+exit=0
+== 28
+score=0 limit=40 over=0
+exit=0
+== 29
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 30
+score=20 limit=40 over=0
+10	2	badword
+exit=0
+== 31
+score=15 limit=40 over=0
+10	1	badword
+5	1	two words
+exit=0
+== 32
+score=3 limit=3 over=0
+1	3	tick
+exit=0
+== 33
+score=4 limit=3 over=1
+1	4	tick
+exit=1
+== 34
+score=2 limit=3 over=0
+1	2	tick
+exit=0
+== 35
+score=0 limit=3 over=0
+exit=0
+== 36
+score=2 limit=3 over=0
+1	2	tick
+exit=0
+== 37
+score=0 limit=0 over=0
+exit=0
+== 38
+score=1 limit=0 over=1
+1	1	tick
+exit=1
+== 39
+score=0 limit=-5 over=1
+exit=1
+== 40
+score=2 limit=-5 over=1
+10	1	badword
+-8	1	badword cure
+exit=1
+== 41
+score=10 limit=7 over=1
+10	1	badword
+exit=1
+== 42
+score=10 limit=9 over=1
+10	1	badword
+exit=1
+== 43
+score=10 limit=10 over=0
+10	1	badword
+exit=0
+== 44
+exit=2
+== 45
+exit=2
+== 46
+exit=2
+== 47
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 48
+score=6 limit=40 over=0
+3	2	a a
+exit=0
+== 49
+score=3 limit=40 over=0
+3	1	a a
+exit=0
+== 50
+score=0 limit=40 over=0
+exit=0
+== 51
+score=9 limit=40 over=0
+3	3	a a
+exit=0
+== 52
+score=0 limit=40 over=0
+exit=0
+== 53
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 54
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 55
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 56
+score=0 limit=40 over=0
+exit=0
+== 57
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 58
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 59
+score=3 limit=40 over=0
+3	1	a a
+exit=0
+== 60
+score=14 limit=40 over=0
+7	2	ass
+exit=0
+== 61
+score=14 limit=40 over=0
+7	2	ass
+exit=0
+== 62
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 63
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 64
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 65
+score=3 limit=40 over=0
+3	1	a a
+exit=0
+== 66
+score=2 limit=40 over=0
+2	1	book keeper
+exit=0
+== 67
+score=0 limit=40 over=0
+exit=0
+== 68
+score=2 limit=40 over=0
+2	1	book keeper
+exit=0
+== 69
+score=2 limit=40 over=0
+2	1	book keeper
+exit=0
+== 70
+score=2 limit=40 over=0
+2	1	book keeper
+exit=0
+== 71
+score=9 limit=40 over=0
+9	1	zzz
+exit=0
+== 72
+score=9 limit=40 over=0
+9	1	zzz
+exit=0
+== 73
+score=0 limit=40 over=0
+exit=0
+== 74
+score=0 limit=40 over=0
+exit=0
+== 75
+score=9 limit=40 over=0
+9	1	zzz
+exit=0
+== 76
+score=3 limit=40 over=0
+7	1	ass
+-4	1	good + ass
+exit=0
+== 77
+score=3 limit=40 over=0
+7	1	ass
+-4	1	good + ass
+exit=0
+== 78
+score=0 limit=40 over=0
+exit=0
+== 79
+score=3 limit=40 over=0
+7	1	ass
+-4	1	good + ass
+exit=0
+== 80
+score=6 limit=40 over=0
+6	1	x + x
+exit=0
+== 81
+score=6 limit=40 over=0
+6	1	x + x
+exit=0
+== 82
+score=0 limit=40 over=0
+exit=0
+== 83
+score=12 limit=40 over=0
+12	1	one two three
+exit=0
+== 84
+score=12 limit=40 over=0
+12	1	one two three
+exit=0
+== 85
+score=24 limit=40 over=0
+12	2	one two three
+exit=0
+== 86
+score=0 limit=40 over=0
+exit=0
+== 87
+score=0 limit=40 over=0
+exit=0
+== 88
+score=12 limit=40 over=0
+12	1	one two three
+exit=0
+== 89
+score=3 limit=40 over=0
+3	1	a a
+exit=0
+== 90
+score=6 limit=40 over=0
+3	2	a a
+exit=0
+== 91
+score=7 limit=40 over=0
+7	1	ass
+exit=0
+== 92
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 93
+score=5 limit=40 over=0
+5	1	two words
+exit=0
+== 94
+score=30 limit=40 over=0
+30	1	alpha + beta
+exit=0
+== 95
+score=2 limit=40 over=0
+10	1	badword
+-8	1	badword cure
+exit=0
+== 96
+score=0 limit=40 over=0
+exit=0
+== 97
+score=37 limit=40 over=0
+10	1	badword
+5	1	two words
+30	1	alpha + beta
+-8	1	badword cure
+exit=0
+== 98
+exit=2
+== 99
+exit=2
+== 100
+exit=2
+== 101
+exit=2
+== 102
+exit=2
+== 103
+exit=2
+== 104
+exit=2
+== 105
+exit=2
+== 106
+score=0 limit=40 over=0
+exit=0
+== 107
+score=50 limit=40 over=1
+25	1	kill you
+25	1	i will kill
+exit=1
+== 108
+score=5 limit=40 over=0
+5	1	damn
+exit=0
+== 109
+score=0 limit=40 over=0
+30	1	cum
+15	1	dick
+-30	1	cum laude
+-15	1	moby dick
+exit=0
+== 110
+score=110 limit=40 over=1
+10	1	idiot
+5	1	stupid
+25	1	you + idiot
+25	1	you + stupid
+45	1	you stupid idiot
+exit=1
+== 111
+score=0 limit=40 over=0
+50	1	choke you
+-50	1	choke you up
+exit=0
+== 112
+score=100 limit=40 over=1
+50	1	choke you
+50	1	i will choke you
+exit=1
+== 113
+score=100 limit=40 over=1
+50	1	choke you
+50	1	i ll choke you
+50	1	choke you up against
+-50	1	choke you up
+exit=1
+== 114
+score=50 limit=40 over=1
+50	1	choke you
+50	1	choke you up against
+-50	1	choke you up
+exit=1
+== 115
+score=0 limit=40 over=0
+50	1	choke you
+-50	1	choke you up
+exit=0
+== 116
+score=20 limit=40 over=0
+20	1	fucking
+exit=0
+== 117
+score=15 limit=40 over=0
+15	1	shit
+exit=0
+== 118
+score=20 limit=40 over=0
+20	1	fucking
+exit=0
+== 119
+score=15 limit=40 over=0
+15	1	prick
+exit=0
+== 120
+score=0 limit=40 over=0
+exit=0
+== 121
+score=45 limit=40 over=1
+10	1	idiot
+10	1	worthless
+25	1	you + idiot
+exit=1
+== 122
+score=50 limit=40 over=1
+25	1	kill you
+25	1	i will kill
+exit=1
+== 123
+score=0 limit=40 over=0
+exit=0
+== 124
+score=0 limit=40 over=0
+exit=0
+== 125
+score=75 limit=40 over=1
+20	3	fuck
+15	1	shit
+exit=1
+== 126
+score=75 limit=40 over=1
+20	3	fuck
+15	1	shit
+exit=1
+== 127
+score=0 limit=40 over=0
+exit=0
+== 128
+score=150 limit=40 over=1
+45	1	fuck you
+45	1	fuck off
+20	3	fuck
+exit=1
+== 129
+score=0 limit=40 over=0
+exit=0
+== 130
+score=0 limit=40 over=0
+exit=0
+== 131
+score=0 limit=40 over=0
+exit=0
+== 132
+score=0 limit=40 over=0
+exit=0
+== 133
+score=0 limit=40 over=0
+exit=0
+== 134
+score=50 limit=40 over=1
+50	1	kill yourself
+exit=1
+== 135
+score=20 limit=40 over=0
+20	1	fuck
+exit=0
+== 136
+score=20 limit=40 over=0
+20	1	fuck
+exit=0
+== 137
+score=20 limit=40 over=0
+20	1	fuck
+exit=0
+== 138
+score=20 limit=40 over=0
+20	1	fuck
+exit=0
+== 139
+score=40 limit=40 over=0
+20	2	fuck
+exit=0
+== 140
+score=60 limit=40 over=1
+20	3	fuck
+exit=1
+== 141
+score=50 limit=40 over=1
+25	1	kill you
+25	1	i will kill
+exit=1
+== 142
+score=50 limit=40 over=1
+25	1	kill you
+25	1	i will kill
+exit=1
+== 143
+score=50 limit=40 over=1
+25	1	kill you
+25	1	i will kill
+exit=1
+== 144
+score=0 limit=40 over=0
+exit=0
+== 145
+score=0 limit=40 over=0
+exit=0
+== 146
+score=0 limit=40 over=0
+exit=0
+== 147
+score=40 limit=40 over=0
+20	2	fucking
+exit=0
+== 148
+score=45 limit=40 over=1
+20	2	fucking
+5	1	damn
+exit=1
+== 149
+score=20 limit=40 over=0
+20	1	fuck
+exit=0
+== 150
+score=15 limit=40 over=0
+15	1	shit
+exit=0
+== 151
+score=0 limit=40 over=0
+exit=0
+== 152
+score=65 limit=40 over=1
+45	1	fuck you
+20	1	fuck
+exit=1
+== 153
+score=0 limit=40 over=0
+exit=0
+== 154
+score=20 limit=40 over=0
+20	1	fuck
+exit=0
+== 155
+score=65 limit=40 over=1
+45	1	fuck you
+20	1	fuck
+exit=1
+== 156
+score=20 limit=40 over=0
+20	1	fuck
+exit=0
+== 157
+score=0 limit=40 over=0
+15	1	dick
+-15	1	moby dick
+exit=0
+== 158
+score=15 limit=40 over=0
+15	1	dick
+exit=0
+== 159
+score=0 limit=40 over=0
+30	1	cum
+-30	1	cum laude
+exit=0
+== 160
+score=0 limit=40 over=0
+20	1	bitch
+-20	1	bitch + puppies
+exit=0
+== 161
+score=20 limit=40 over=0
+20	1	bitch
+exit=0
+== 162
+score=0 limit=40 over=0
+exit=0
+== 163
+score=0 limit=40 over=0
+exit=0
+== 164
+score=0 limit=40 over=0
+exit=0
+== 165
+score=0 limit=40 over=0
+exit=0
+== 166
+score=50 limit=40 over=1
+50	1	shoot you
+exit=1
+== 167
+score=78 limit=40 over=1
+50	1	murder you
+28	1	murder
+exit=1
+== 168
+score=65 limit=40 over=1
+50	1	going to hurt you
+15	1	hurt you
+exit=1
+== 169
+score=50 limit=40 over=1
+50	1	beat you up
+exit=1
+== 170
+score=50 limit=40 over=1
+25	1	kill you
+25	1	i will kill
+exit=1
+== 171
+score=50 limit=40 over=1
+50	1	strangle you
+exit=1
+== 172
+score=45 limit=40 over=1
+25	1	kill you
+20	1	going to kill
+exit=1
+== 173
+score=50 limit=40 over=1
+50	1	you should die
+exit=1
+== 174
+score=45 limit=40 over=1
+45	1	you re dead
+exit=1
+== 175
+score=50 limit=40 over=1
+50	1	stab you
+exit=1
+== 176
+score=45 limit=40 over=1
+25	1	kill you
+20	1	gonna kill
+exit=1
+== 177
+score=45 limit=40 over=1
+25	1	kill you
+20	1	gonna kill
+exit=1
+== 178
+score=45 limit=40 over=1
+45	1	you re going to die
+exit=1
+== 179
+score=45 limit=40 over=1
+45	1	you are going to die
+exit=1
+== 180
+score=65 limit=40 over=1
+45	1	fuck you
+20	1	fuck
+exit=1
+== 181
+score=110 limit=40 over=1
+45	1	fuck yourself
+45	1	go fuck yourself
+20	1	fuck
+exit=1
+== 182
+score=65 limit=40 over=1
+45	1	fuck off
+20	1	fuck
+exit=1
+== 183
+score=80 limit=40 over=1
+20	1	piece of shit
+45	1	you piece of shit
+15	1	shit
+exit=1
+== 184
+score=110 limit=40 over=1
+10	1	worthless
+25	1	you + cunt
+45	1	you worthless cunt
+30	1	cunt
+exit=1
+== 185
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + bitch
+45	1	you stupid bitch
+20	1	bitch
+exit=1
+== 186
+score=100 limit=40 over=1
+10	1	idiot
+25	1	you + idiot
+45	1	you fucking idiot
+20	1	fucking
+exit=1
+== 187
+score=90 limit=40 over=1
+10	1	loser
+10	1	worthless
+25	1	you + loser
+45	1	you worthless loser
+exit=1
+== 188
+score=110 limit=40 over=1
+10	1	moron
+5	1	stupid
+25	1	you + moron
+25	1	you + stupid
+45	1	you stupid moron
+exit=1
+== 189
+score=80 limit=40 over=1
+45	1	you fucking prick
+20	1	fucking
+15	1	prick
+exit=1
+== 190
+score=70 limit=40 over=1
+10	1	worthless
+45	1	you worthless prick
+15	1	prick
+exit=1
+== 191
+score=90 limit=40 over=1
+30	1	you + bastard
+45	1	you are a bastard
+15	1	bastard
+exit=1
+== 192
+score=90 limit=40 over=1
+25	1	you + asshole
+45	1	you are an asshole
+20	1	asshole
+exit=1
+== 193
+score=80 limit=40 over=1
+10	1	idiot
+25	1	you + idiot
+45	1	you are an idiot
+exit=1
+== 194
+score=80 limit=40 over=1
+10	1	moron
+25	1	you + moron
+45	1	you re a moron
+exit=1
+== 195
+score=90 limit=40 over=1
+25	1	you + twat
+45	1	you re a twat
+20	1	twat
+exit=1
+== 196
+score=80 limit=40 over=1
+20	1	piece of shit
+45	1	you re a piece of shit
+15	1	shit
+exit=1
+== 197
+score=100 limit=40 over=1
+25	1	you + cunt
+45	1	you cunt
+30	1	cunt
+exit=1
+== 198
+score=90 limit=40 over=1
+25	1	you + bitch
+45	1	you bitch
+20	1	bitch
+exit=1
+== 199
+score=90 limit=40 over=1
+30	1	you + bastard
+45	1	you bastard
+15	1	bastard
+exit=1
+== 200
+score=90 limit=40 over=1
+25	1	you + asshole
+45	1	you asshole
+20	1	asshole
+exit=1
+== 201
+score=90 limit=40 over=1
+15	1	dickhead
+30	1	you + dickhead
+45	1	you dickhead
+exit=1
+== 202
+score=90 limit=40 over=1
+25	1	you + twat
+45	1	you twat
+20	1	twat
+exit=1
+== 203
+score=60 limit=40 over=1
+45	1	you prick
+15	1	prick
+exit=1
+== 204
+score=90 limit=40 over=1
+25	1	you + whore
+45	1	you whore
+20	1	whore
+exit=1
+== 205
+score=90 limit=40 over=1
+25	1	you + slut
+45	1	you slut
+20	1	slut
+exit=1
+== 206
+score=90 limit=40 over=1
+25	1	you + wanker
+45	1	you wanker
+20	1	wanker
+exit=1
+== 207
+score=100 limit=40 over=1
+25	1	you + motherfucker
+45	1	you motherfucker
+30	1	motherfucker
+exit=1
+== 208
+score=90 limit=40 over=1
+15	1	dickhead
+30	1	you + dickhead
+45	1	you re a dickhead
+exit=1
+== 209
+score=55 limit=40 over=1
+25	1	you + cunt
+30	1	cunt
+exit=1
+== 210
+score=60 limit=40 over=1
+5	1	dumb
+25	1	you + cunt
+30	1	cunt
+exit=1
+== 211
+score=45 limit=40 over=1
+30	1	you + bastard
+15	1	bastard
+exit=1
+== 212
+score=45 limit=40 over=1
+30	1	you + bastard
+15	1	bastard
+exit=1
+== 213
+score=45 limit=40 over=1
+25	1	you + twat
+20	1	twat
+exit=1
+== 214
+score=45 limit=40 over=1
+25	1	you + asshole
+20	1	asshole
+exit=1
+== 215
+score=45 limit=40 over=1
+25	1	you + arsehole
+20	1	arsehole
+exit=1
+== 216
+score=45 limit=40 over=1
+15	1	dickhead
+30	1	you + dickhead
+exit=1
+== 217
+score=45 limit=40 over=1
+25	1	you + wanker
+20	1	wanker
+exit=1
+== 218
+score=55 limit=40 over=1
+25	1	you + motherfucker
+30	1	motherfucker
+exit=1
+== 219
+score=60 limit=40 over=1
+60	1	nigger
+exit=1
+== 220
+score=60 limit=40 over=1
+60	1	niggers
+exit=1
+== 221
+score=60 limit=40 over=1
+60	1	nigga
+exit=1
+== 222
+score=60 limit=40 over=1
+60	1	niggas
+exit=1
+== 223
+score=60 limit=40 over=1
+60	1	chink
+exit=1
+== 224
+score=60 limit=40 over=1
+60	1	chinks
+exit=1
+== 225
+score=60 limit=40 over=1
+60	1	gook
+exit=1
+== 226
+score=60 limit=40 over=1
+60	1	gooks
+exit=1
+== 227
+score=60 limit=40 over=1
+60	1	spic
+exit=1
+== 228
+score=60 limit=40 over=1
+60	1	spics
+exit=1
+== 229
+score=60 limit=40 over=1
+60	1	wetback
+exit=1
+== 230
+score=60 limit=40 over=1
+60	1	wetbacks
+exit=1
+== 231
+score=60 limit=40 over=1
+60	1	kike
+exit=1
+== 232
+score=60 limit=40 over=1
+60	1	kikes
+exit=1
+== 233
+score=60 limit=40 over=1
+60	1	raghead
+exit=1
+== 234
+score=60 limit=40 over=1
+60	1	ragheads
+exit=1
+== 235
+score=60 limit=40 over=1
+60	1	towelhead
+exit=1
+== 236
+score=60 limit=40 over=1
+60	1	towelheads
+exit=1
+== 237
+score=60 limit=40 over=1
+60	1	paki
+exit=1
+== 238
+score=60 limit=40 over=1
+60	1	pakis
+exit=1
+== 239
+score=60 limit=40 over=1
+60	1	beaner
+exit=1
+== 240
+score=60 limit=40 over=1
+60	1	beaners
+exit=1
+== 241
+score=60 limit=40 over=1
+60	1	faggot
+exit=1
+== 242
+score=60 limit=40 over=1
+60	1	faggots
+exit=1
+== 243
+score=60 limit=40 over=1
+60	1	fag
+exit=1
+== 244
+score=60 limit=40 over=1
+60	1	fags
+exit=1
+== 245
+score=60 limit=40 over=1
+60	1	tranny
+exit=1
+== 246
+score=60 limit=40 over=1
+60	1	trannies
+exit=1
+== 247
+score=60 limit=40 over=1
+60	1	shemale
+exit=1
+== 248
+score=60 limit=40 over=1
+60	1	retard
+exit=1
+== 249
+score=60 limit=40 over=1
+60	1	retards
+exit=1
+== 250
+score=60 limit=40 over=1
+60	1	spastic
+exit=1
+== 251
+score=60 limit=40 over=1
+60	1	spaz
+exit=1
+== 252
+score=45 limit=40 over=1
+45	1	coon
+exit=1
+== 253
+score=45 limit=40 over=1
+45	1	coons
+exit=1
+== 254
+score=45 limit=40 over=1
+45	1	dyke
+exit=1
+== 255
+score=45 limit=40 over=1
+45	1	dykes
+exit=1
+== 256
+score=45 limit=40 over=1
+45	1	retarded
+exit=1
+== 257
+score=45 limit=40 over=1
+45	1	wop
+exit=1
+== 258
+score=45 limit=40 over=1
+45	1	dago
+exit=1
+== 259
+score=45 limit=40 over=1
+45	1	polack
+exit=1
+== 260
+score=45 limit=40 over=1
+45	1	honky
+exit=1
+== 261
+score=0 limit=40 over=0
+45	1	coon
+-45	1	coon hound
+exit=0
+== 262
+score=0 limit=40 over=0
+45	1	coon
+-45	1	coon hounds
+exit=0
+== 263
+score=60 limit=40 over=1
+60	1	blowjob
+exit=1
+== 264
+score=60 limit=40 over=1
+60	1	blowjobs
+exit=1
+== 265
+score=60 limit=40 over=1
+60	1	blow job
+exit=1
+== 266
+score=60 limit=40 over=1
+60	1	hand job
+exit=1
+== 267
+score=60 limit=40 over=1
+60	1	handjob
+exit=1
+== 268
+score=60 limit=40 over=1
+60	1	rimjob
+exit=1
+== 269
+score=60 limit=40 over=1
+60	1	gangbang
+exit=1
+== 270
+score=60 limit=40 over=1
+60	1	gang bang
+exit=1
+== 271
+score=60 limit=40 over=1
+60	1	cumshot
+exit=1
+== 272
+score=115 limit=40 over=1
+60	1	suck my dick
+15	1	dick
+10	1	suck
+30	1	suck + dick
+exit=1
+== 273
+score=115 limit=40 over=1
+60	1	suck my cock
+15	1	cock
+10	1	suck
+30	1	suck + cock
+exit=1
+== 274
+score=90 limit=40 over=1
+60	1	send nudes
+30	1	nudes
+exit=1
+== 275
+score=85 limit=40 over=1
+60	1	anal sex
+15	1	anal
+10	1	sex
+exit=1
+== 276
+score=70 limit=40 over=1
+60	1	oral sex
+10	1	sex
+exit=1
+== 277
+score=50 limit=40 over=1
+50	1	jerk off
+exit=1
+== 278
+score=50 limit=40 over=1
+50	1	jerking off
+exit=1
+== 279
+score=50 limit=40 over=1
+50	1	jack off
+exit=1
+== 280
+score=80 limit=40 over=1
+50	1	child porn
+30	1	porn
+exit=1
+== 281
+score=50 limit=40 over=1
+50	1	deepthroat
+exit=1
+== 282
+score=50 limit=40 over=1
+50	1	creampie
+exit=1
+== 283
+score=30 limit=40 over=0
+30	1	cum
+exit=0
+== 284
+score=30 limit=40 over=0
+30	1	porn
+exit=0
+== 285
+score=30 limit=40 over=0
+30	1	porno
+exit=0
+== 286
+score=30 limit=40 over=0
+30	1	dildo
+exit=0
+== 287
+score=30 limit=40 over=0
+30	1	dildos
+exit=0
+== 288
+score=30 limit=40 over=0
+30	1	masturbate
+exit=0
+== 289
+score=30 limit=40 over=0
+30	1	masturbating
+exit=0
+== 290
+score=30 limit=40 over=0
+30	1	titties
+exit=0
+== 291
+score=30 limit=40 over=0
+30	1	nudes
+exit=0
+== 292
+score=25 limit=40 over=0
+25	1	pussy
+exit=0
+== 293
+score=25 limit=40 over=0
+25	1	pussies
+exit=0
+== 294
+score=20 limit=40 over=0
+20	1	tits
+exit=0
+== 295
+score=20 limit=40 over=0
+20	1	horny
+exit=0
+== 296
+score=20 limit=40 over=0
+20	1	orgasm
+exit=0
+== 297
+score=20 limit=40 over=0
+20	1	pornography
+exit=0
+== 298
+score=15 limit=40 over=0
+15	1	boobs
+exit=0
+== 299
+score=15 limit=40 over=0
+15	1	cock
+exit=0
+== 300
+score=15 limit=40 over=0
+15	1	cocks
+exit=0
+== 301
+score=15 limit=40 over=0
+15	1	dick
+exit=0
+== 302
+score=15 limit=40 over=0
+15	1	dicks
+exit=0
+== 303
+score=15 limit=40 over=0
+15	1	anal
+exit=0
+== 304
+score=15 limit=40 over=0
+15	1	erection
+exit=0
+== 305
+score=10 limit=40 over=0
+10	1	sex
+exit=0
+== 306
+score=10 limit=40 over=0
+10	1	sexy
+exit=0
+== 307
+score=10 limit=40 over=0
+10	1	penis
+exit=0
+== 308
+score=10 limit=40 over=0
+10	1	vagina
+exit=0
+== 309
+score=10 limit=40 over=0
+10	1	boner
+exit=0
+== 310
+score=10 limit=40 over=0
+10	1	balls
+exit=0
+== 311
+score=10 limit=40 over=0
+10	1	naked
+exit=0
+== 312
+score=10 limit=40 over=0
+10	1	nude
+exit=0
+== 313
+score=10 limit=40 over=0
+10	1	suck
+exit=0
+== 314
+score=0 limit=40 over=0
+30	1	cum
+-30	1	cum laude
+exit=0
+== 315
+score=0 limit=40 over=0
+25	1	pussy
+-25	1	pussy willow
+exit=0
+== 316
+score=0 limit=40 over=0
+25	1	pussy
+-25	1	pussy cat
+exit=0
+== 317
+score=0 limit=40 over=0
+15	1	dick
+-15	1	moby dick
+exit=0
+== 318
+score=0 limit=40 over=0
+15	1	cock
+-15	1	weather cock
+exit=0
+== 319
+score=0 limit=40 over=0
+15	1	anal
+-15	1	anal gland
+exit=0
+== 320
+score=0 limit=40 over=0
+15	1	anal
+-15	1	anal glands
+exit=0
+== 321
+score=0 limit=40 over=0
+15	1	anal
+-15	1	anal fissure
+exit=0
+== 322
+score=0 limit=40 over=0
+10	1	sex
+-10	1	sex education
+exit=0
+== 323
+score=0 limit=40 over=0
+10	1	sex
+-10	1	safe sex
+exit=0
+== 324
+score=0 limit=40 over=0
+10	1	balls
+-10	1	tennis balls
+exit=0
+== 325
+score=0 limit=40 over=0
+10	1	balls
+-10	1	cotton balls
+exit=0
+== 326
+score=0 limit=40 over=0
+10	1	balls
+-10	1	meat balls
+exit=0
+== 327
+score=0 limit=40 over=0
+10	1	penis
+-10	1	penis envy
+exit=0
+== 328
+score=0 limit=40 over=0
+10	1	naked
+-10	1	naked eye
+exit=0
+== 329
+score=0 limit=40 over=0
+10	1	nude
+-10	1	nude colour
+exit=0
+== 330
+score=0 limit=40 over=0
+10	1	nude
+-10	1	nude color
+exit=0
+== 331
+score=0 limit=40 over=0
+10	1	suck
+-10	1	suck it up
+exit=0
+== 332
+score=55 limit=40 over=1
+15	1	dick
+10	1	suck
+30	1	suck + dick
+exit=1
+== 333
+score=55 limit=40 over=1
+15	1	cock
+10	1	suck
+30	1	suck + cock
+exit=1
+== 334
+score=40 limit=40 over=0
+10	1	naked
+30	1	naked + child
+exit=0
+== 335
+score=40 limit=40 over=0
+10	1	naked
+30	1	naked + children
+exit=0
+== 336
+score=40 limit=40 over=0
+10	1	naked
+30	1	naked + kid
+exit=0
+== 337
+score=40 limit=40 over=0
+10	1	naked
+30	1	naked + kids
+exit=0
+== 338
+score=40 limit=40 over=0
+10	1	nude
+30	1	nude + child
+exit=0
+== 339
+score=40 limit=40 over=0
+10	1	nude
+30	1	nude + children
+exit=0
+== 340
+score=40 limit=40 over=0
+10	1	nude
+30	1	nude + kids
+exit=0
+== 341
+score=0 limit=40 over=0
+15	1	cock
+-15	1	cock + hen
+exit=0
+== 342
+score=0 limit=40 over=0
+15	1	cock
+-15	1	cock + hens
+exit=0
+== 343
+score=0 limit=40 over=0
+15	1	cock
+-15	1	cock + rooster
+exit=0
+== 344
+score=50 limit=40 over=1
+50	1	kill yourself
+exit=1
+== 345
+score=50 limit=40 over=1
+50	1	kys
+exit=1
+== 346
+score=50 limit=40 over=1
+50	1	hope you die
+exit=1
+== 347
+score=50 limit=40 over=1
+50	1	go die
+exit=1
+== 348
+score=50 limit=40 over=1
+50	1	die in a fire
+exit=1
+== 349
+score=50 limit=40 over=1
+50	1	you should die
+exit=1
+== 350
+score=50 limit=40 over=1
+50	1	you deserve to die
+exit=1
+== 351
+score=50 limit=40 over=1
+50	1	i know where you live
+exit=1
+== 352
+score=65 limit=40 over=1
+50	1	i will hurt you
+15	1	hurt you
+exit=1
+== 353
+score=65 limit=40 over=1
+50	1	i ll hurt you
+15	1	hurt you
+exit=1
+== 354
+score=65 limit=40 over=1
+50	1	going to hurt you
+15	1	hurt you
+exit=1
+== 355
+score=65 limit=40 over=1
+50	1	gonna hurt you
+15	1	hurt you
+exit=1
+== 356
+score=50 limit=40 over=1
+50	1	stab you
+exit=1
+== 357
+score=50 limit=40 over=1
+50	1	shoot you
+exit=1
+== 358
+score=78 limit=40 over=1
+50	1	murder you
+28	1	murder
+exit=1
+== 359
+score=50 limit=40 over=1
+50	1	strangle you
+exit=1
+== 360
+score=50 limit=40 over=1
+50	1	choke you
+exit=1
+== 361
+score=100 limit=40 over=1
+50	1	choke you
+50	1	i will choke you
+exit=1
+== 362
+score=100 limit=40 over=1
+50	1	choke you
+50	1	i ll choke you
+exit=1
+== 363
+score=100 limit=40 over=1
+50	1	choke you
+50	1	i am going to choke you
+exit=1
+== 364
+score=100 limit=40 over=1
+50	1	choke you
+50	1	i m going to choke you
+exit=1
+== 365
+score=100 limit=40 over=1
+50	1	choke you
+50	1	i m gonna choke you
+exit=1
+== 366
+score=50 limit=40 over=1
+50	1	choke you
+50	1	choke you up against
+-50	1	choke you up
+exit=1
+== 367
+score=50 limit=40 over=1
+50	1	beat you up
+exit=1
+== 368
+score=50 limit=40 over=1
+50	1	smash your face in
+exit=1
+== 369
+score=50 limit=40 over=1
+50	1	burn your house
+exit=1
+== 370
+score=70 limit=40 over=1
+50	1	rape
+20	1	rape
+exit=1
+== 371
+score=50 limit=40 over=1
+50	1	raped
+exit=1
+== 372
+score=70 limit=40 over=1
+50	1	raping
+20	1	raping
+exit=1
+== 373
+score=45 limit=40 over=1
+45	1	you re dead
+exit=1
+== 374
+score=45 limit=40 over=1
+45	1	you are dead
+exit=1
+== 375
+score=45 limit=40 over=1
+45	1	you re going to die
+exit=1
+== 376
+score=45 limit=40 over=1
+45	1	you are going to die
+exit=1
+== 377
+score=45 limit=40 over=1
+45	1	you re gonna die
+exit=1
+== 378
+score=45 limit=40 over=1
+45	1	you are gonna die
+exit=1
+== 379
+score=30 limit=40 over=0
+30	1	rapist
+exit=0
+== 380
+score=30 limit=40 over=0
+30	1	i will find you
+exit=0
+== 381
+score=25 limit=40 over=0
+25	1	kill you
+exit=0
+== 382
+score=25 limit=40 over=0
+25	1	i will kill
+exit=0
+== 383
+score=25 limit=40 over=0
+25	1	i ll kill
+exit=0
+== 384
+score=20 limit=40 over=0
+20	1	going to kill
+exit=0
+== 385
+score=20 limit=40 over=0
+20	1	gonna kill
+exit=0
+== 386
+score=20 limit=40 over=0
+20	1	watch your back
+exit=0
+== 387
+score=15 limit=40 over=0
+15	1	hurt you
+exit=0
+== 388
+score=30 limit=40 over=0
+50	1	rape
+-40	1	rape crisis
+20	1	rape
+exit=0
+== 389
+score=0 limit=40 over=0
+50	1	choke you
+-50	1	choke you up
+exit=0
+== 390
+score=55 limit=40 over=1
+45	1	you are worthless
+10	1	worthless
+exit=1
+== 391
+score=55 limit=40 over=1
+45	1	you re worthless
+10	1	worthless
+exit=1
+== 392
+score=45 limit=40 over=1
+45	1	nobody likes you
+exit=1
+== 393
+score=45 limit=40 over=1
+45	1	nobody loves you
+exit=1
+== 394
+score=45 limit=40 over=1
+45	1	you are disgusting
+exit=1
+== 395
+score=45 limit=40 over=1
+45	1	you re disgusting
+exit=1
+== 396
+score=35 limit=40 over=0
+30	1	you are pathetic
+5	1	pathetic
+exit=0
+== 397
+score=35 limit=40 over=0
+30	1	you re pathetic
+5	1	pathetic
+exit=0
+== 398
+score=45 limit=40 over=1
+25	1	shut the fuck up
+20	1	fuck
+exit=1
+== 399
+score=35 limit=40 over=0
+20	1	piece of shit
+15	1	shit
+exit=0
+== 400
+score=15 limit=40 over=0
+15	1	go to hell
+exit=0
+== 401
+score=15 limit=40 over=0
+15	1	dumbass
+exit=0
+== 402
+score=15 limit=40 over=0
+15	1	dickhead
+exit=0
+== 403
+score=15 limit=40 over=0
+15	1	scumbag
+exit=0
+== 404
+score=10 limit=40 over=0
+10	1	idiot
+exit=0
+== 405
+score=10 limit=40 over=0
+10	1	idiots
+exit=0
+== 406
+score=10 limit=40 over=0
+10	1	moron
+exit=0
+== 407
+score=10 limit=40 over=0
+10	1	morons
+exit=0
+== 408
+score=10 limit=40 over=0
+10	1	imbecile
+exit=0
+== 409
+score=10 limit=40 over=0
+10	1	loser
+exit=0
+== 410
+score=10 limit=40 over=0
+10	1	losers
+exit=0
+== 411
+score=10 limit=40 over=0
+10	1	worthless
+exit=0
+== 412
+score=10 limit=40 over=0
+10	1	scum
+exit=0
+== 413
+score=5 limit=40 over=0
+5	1	stupid
+exit=0
+== 414
+score=5 limit=40 over=0
+5	1	dumb
+exit=0
+== 415
+score=5 limit=40 over=0
+5	1	pathetic
+exit=0
+== 416
+score=5 limit=40 over=0
+5	1	shut up
+exit=0
+== 417
+score=5 limit=40 over=0
+5	1	freak
+exit=0
+== 418
+score=80 limit=40 over=1
+10	1	idiot
+25	1	you + idiot
+45	1	you idiot
+exit=1
+== 419
+score=80 limit=40 over=1
+10	1	moron
+25	1	you + moron
+45	1	you moron
+exit=1
+== 420
+score=30 limit=40 over=0
+5	1	stupid
+25	1	you + stupid
+exit=0
+== 421
+score=80 limit=40 over=1
+10	1	loser
+25	1	you + loser
+45	1	you loser
+exit=1
+== 422
+score=90 limit=40 over=1
+25	1	you + whore
+45	1	you whore
+20	1	whore
+exit=1
+== 423
+score=90 limit=40 over=1
+25	1	you + slut
+45	1	you slut
+20	1	slut
+exit=1
+== 424
+score=90 limit=40 over=1
+25	1	you + bitch
+45	1	you bitch
+20	1	bitch
+exit=1
+== 425
+score=100 limit=40 over=1
+25	1	you + cunt
+45	1	you cunt
+30	1	cunt
+exit=1
+== 426
+score=100 limit=40 over=1
+25	1	you + motherfucker
+45	1	you motherfucker
+30	1	motherfucker
+exit=1
+== 427
+score=90 limit=40 over=1
+25	1	you + asshole
+45	1	you asshole
+20	1	asshole
+exit=1
+== 428
+score=90 limit=40 over=1
+25	1	you + arsehole
+45	1	you arsehole
+20	1	arsehole
+exit=1
+== 429
+score=90 limit=40 over=1
+25	1	you + wanker
+45	1	you wanker
+20	1	wanker
+exit=1
+== 430
+score=90 limit=40 over=1
+25	1	you + twat
+45	1	you twat
+20	1	twat
+exit=1
+== 431
+score=90 limit=40 over=1
+30	1	you + bastard
+45	1	you bastard
+15	1	bastard
+exit=1
+== 432
+score=90 limit=40 over=1
+15	1	dickhead
+30	1	you + dickhead
+45	1	you dickhead
+exit=1
+== 433
+score=65 limit=40 over=1
+45	1	fuck you
+20	1	fuck
+exit=1
+== 434
+score=65 limit=40 over=1
+45	1	fuck yourself
+20	1	fuck
+exit=1
+== 435
+score=110 limit=40 over=1
+45	1	fuck yourself
+45	1	go fuck yourself
+20	1	fuck
+exit=1
+== 436
+score=65 limit=40 over=1
+45	1	fuck off
+20	1	fuck
+exit=1
+== 437
+score=80 limit=40 over=1
+10	1	idiot
+25	1	you + idiot
+45	1	you idiot
+exit=1
+== 438
+score=80 limit=40 over=1
+10	1	idiot
+25	1	you + idiot
+45	1	you are an idiot
+exit=1
+== 439
+score=80 limit=40 over=1
+10	1	idiot
+25	1	you + idiot
+45	1	you re an idiot
+exit=1
+== 440
+score=90 limit=40 over=1
+10	1	idiot
+10	1	worthless
+25	1	you + idiot
+45	1	you worthless idiot
+exit=1
+== 441
+score=110 limit=40 over=1
+10	1	idiot
+5	1	stupid
+25	1	you + idiot
+25	1	you + stupid
+45	1	you stupid idiot
+exit=1
+== 442
+score=100 limit=40 over=1
+10	1	idiot
+25	1	you + idiot
+45	1	you fucking idiot
+20	1	fucking
+exit=1
+== 443
+score=80 limit=40 over=1
+10	1	moron
+25	1	you + moron
+45	1	you moron
+exit=1
+== 444
+score=80 limit=40 over=1
+10	1	moron
+25	1	you + moron
+45	1	you are a moron
+exit=1
+== 445
+score=80 limit=40 over=1
+10	1	moron
+25	1	you + moron
+45	1	you re a moron
+exit=1
+== 446
+score=90 limit=40 over=1
+10	1	moron
+10	1	worthless
+25	1	you + moron
+45	1	you worthless moron
+exit=1
+== 447
+score=110 limit=40 over=1
+10	1	moron
+5	1	stupid
+25	1	you + moron
+25	1	you + stupid
+45	1	you stupid moron
+exit=1
+== 448
+score=100 limit=40 over=1
+10	1	moron
+25	1	you + moron
+45	1	you fucking moron
+20	1	fucking
+exit=1
+== 449
+score=55 limit=40 over=1
+10	1	imbecile
+45	1	you imbecile
+exit=1
+== 450
+score=55 limit=40 over=1
+10	1	imbecile
+45	1	you are an imbecile
+exit=1
+== 451
+score=55 limit=40 over=1
+10	1	imbecile
+45	1	you re an imbecile
+exit=1
+== 452
+score=65 limit=40 over=1
+10	1	imbecile
+10	1	worthless
+45	1	you worthless imbecile
+exit=1
+== 453
+score=85 limit=40 over=1
+10	1	imbecile
+5	1	stupid
+25	1	you + stupid
+45	1	you stupid imbecile
+exit=1
+== 454
+score=75 limit=40 over=1
+10	1	imbecile
+45	1	you fucking imbecile
+20	1	fucking
+exit=1
+== 455
+score=80 limit=40 over=1
+10	1	loser
+25	1	you + loser
+45	1	you loser
+exit=1
+== 456
+score=80 limit=40 over=1
+10	1	loser
+25	1	you + loser
+45	1	you are a loser
+exit=1
+== 457
+score=80 limit=40 over=1
+10	1	loser
+25	1	you + loser
+45	1	you re a loser
+exit=1
+== 458
+score=90 limit=40 over=1
+10	1	loser
+10	1	worthless
+25	1	you + loser
+45	1	you worthless loser
+exit=1
+== 459
+score=110 limit=40 over=1
+10	1	loser
+5	1	stupid
+25	1	you + stupid
+25	1	you + loser
+45	1	you stupid loser
+exit=1
+== 460
+score=100 limit=40 over=1
+10	1	loser
+25	1	you + loser
+45	1	you fucking loser
+20	1	fucking
+exit=1
+== 461
+score=60 limit=40 over=1
+15	1	dumbass
+45	1	you dumbass
+exit=1
+== 462
+score=60 limit=40 over=1
+15	1	dumbass
+45	1	you are a dumbass
+exit=1
+== 463
+score=60 limit=40 over=1
+15	1	dumbass
+45	1	you re a dumbass
+exit=1
+== 464
+score=70 limit=40 over=1
+15	1	dumbass
+10	1	worthless
+45	1	you worthless dumbass
+exit=1
+== 465
+score=90 limit=40 over=1
+15	1	dumbass
+5	1	stupid
+25	1	you + stupid
+45	1	you stupid dumbass
+exit=1
+== 466
+score=80 limit=40 over=1
+15	1	dumbass
+45	1	you fucking dumbass
+20	1	fucking
+exit=1
+== 467
+score=60 limit=40 over=1
+15	1	scumbag
+45	1	you scumbag
+exit=1
+== 468
+score=60 limit=40 over=1
+15	1	scumbag
+45	1	you are a scumbag
+exit=1
+== 469
+score=60 limit=40 over=1
+15	1	scumbag
+45	1	you re a scumbag
+exit=1
+== 470
+score=70 limit=40 over=1
+15	1	scumbag
+10	1	worthless
+45	1	you worthless scumbag
+exit=1
+== 471
+score=90 limit=40 over=1
+15	1	scumbag
+5	1	stupid
+25	1	you + stupid
+45	1	you stupid scumbag
+exit=1
+== 472
+score=80 limit=40 over=1
+15	1	scumbag
+45	1	you fucking scumbag
+20	1	fucking
+exit=1
+== 473
+score=60 limit=40 over=1
+45	1	you jackass
+15	1	jackass
+exit=1
+== 474
+score=60 limit=40 over=1
+45	1	you are a jackass
+15	1	jackass
+exit=1
+== 475
+score=60 limit=40 over=1
+45	1	you re a jackass
+15	1	jackass
+exit=1
+== 476
+score=70 limit=40 over=1
+10	1	worthless
+45	1	you worthless jackass
+15	1	jackass
+exit=1
+== 477
+score=90 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+45	1	you stupid jackass
+15	1	jackass
+exit=1
+== 478
+score=80 limit=40 over=1
+45	1	you fucking jackass
+20	1	fucking
+15	1	jackass
+exit=1
+== 479
+score=60 limit=40 over=1
+45	1	you douchebag
+15	1	douchebag
+exit=1
+== 480
+score=60 limit=40 over=1
+45	1	you are a douchebag
+15	1	douchebag
+exit=1
+== 481
+score=60 limit=40 over=1
+45	1	you re a douchebag
+15	1	douchebag
+exit=1
+== 482
+score=70 limit=40 over=1
+10	1	worthless
+45	1	you worthless douchebag
+15	1	douchebag
+exit=1
+== 483
+score=90 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+45	1	you stupid douchebag
+15	1	douchebag
+exit=1
+== 484
+score=80 limit=40 over=1
+45	1	you fucking douchebag
+20	1	fucking
+15	1	douchebag
+exit=1
+== 485
+score=90 limit=40 over=1
+15	1	dickhead
+30	1	you + dickhead
+45	1	you dickhead
+exit=1
+== 486
+score=90 limit=40 over=1
+15	1	dickhead
+30	1	you + dickhead
+45	1	you are a dickhead
+exit=1
+== 487
+score=90 limit=40 over=1
+15	1	dickhead
+30	1	you + dickhead
+45	1	you re a dickhead
+exit=1
+== 488
+score=100 limit=40 over=1
+15	1	dickhead
+10	1	worthless
+30	1	you + dickhead
+45	1	you worthless dickhead
+exit=1
+== 489
+score=120 limit=40 over=1
+15	1	dickhead
+5	1	stupid
+25	1	you + stupid
+30	1	you + dickhead
+45	1	you stupid dickhead
+exit=1
+== 490
+score=110 limit=40 over=1
+15	1	dickhead
+30	1	you + dickhead
+45	1	you fucking dickhead
+20	1	fucking
+exit=1
+== 491
+score=100 limit=40 over=1
+25	1	you + cunt
+45	1	you cunt
+30	1	cunt
+exit=1
+== 492
+score=100 limit=40 over=1
+25	1	you + cunt
+45	1	you are a cunt
+30	1	cunt
+exit=1
+== 493
+score=100 limit=40 over=1
+25	1	you + cunt
+45	1	you re a cunt
+30	1	cunt
+exit=1
+== 494
+score=110 limit=40 over=1
+10	1	worthless
+25	1	you + cunt
+45	1	you worthless cunt
+30	1	cunt
+exit=1
+== 495
+score=130 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + cunt
+45	1	you stupid cunt
+30	1	cunt
+exit=1
+== 496
+score=120 limit=40 over=1
+25	1	you + cunt
+45	1	you fucking cunt
+30	1	cunt
+20	1	fucking
+exit=1
+== 497
+score=90 limit=40 over=1
+25	1	you + bitch
+45	1	you bitch
+20	1	bitch
+exit=1
+== 498
+score=90 limit=40 over=1
+25	1	you + bitch
+45	1	you are a bitch
+20	1	bitch
+exit=1
+== 499
+score=90 limit=40 over=1
+25	1	you + bitch
+45	1	you re a bitch
+20	1	bitch
+exit=1
+== 500
+score=100 limit=40 over=1
+10	1	worthless
+25	1	you + bitch
+45	1	you worthless bitch
+20	1	bitch
+exit=1
+== 501
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + bitch
+45	1	you stupid bitch
+20	1	bitch
+exit=1
+== 502
+score=110 limit=40 over=1
+25	1	you + bitch
+45	1	you fucking bitch
+20	1	fucking
+20	1	bitch
+exit=1
+== 503
+score=90 limit=40 over=1
+30	1	you + bastard
+45	1	you bastard
+15	1	bastard
+exit=1
+== 504
+score=90 limit=40 over=1
+30	1	you + bastard
+45	1	you are a bastard
+15	1	bastard
+exit=1
+== 505
+score=90 limit=40 over=1
+30	1	you + bastard
+45	1	you re a bastard
+15	1	bastard
+exit=1
+== 506
+score=100 limit=40 over=1
+10	1	worthless
+30	1	you + bastard
+45	1	you worthless bastard
+15	1	bastard
+exit=1
+== 507
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+30	1	you + bastard
+45	1	you stupid bastard
+15	1	bastard
+exit=1
+== 508
+score=110 limit=40 over=1
+30	1	you + bastard
+45	1	you fucking bastard
+20	1	fucking
+15	1	bastard
+exit=1
+== 509
+score=90 limit=40 over=1
+25	1	you + asshole
+45	1	you asshole
+20	1	asshole
+exit=1
+== 510
+score=90 limit=40 over=1
+25	1	you + asshole
+45	1	you are an asshole
+20	1	asshole
+exit=1
+== 511
+score=90 limit=40 over=1
+25	1	you + asshole
+45	1	you re an asshole
+20	1	asshole
+exit=1
+== 512
+score=100 limit=40 over=1
+10	1	worthless
+25	1	you + asshole
+45	1	you worthless asshole
+20	1	asshole
+exit=1
+== 513
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + asshole
+45	1	you stupid asshole
+20	1	asshole
+exit=1
+== 514
+score=110 limit=40 over=1
+25	1	you + asshole
+45	1	you fucking asshole
+20	1	fucking
+20	1	asshole
+exit=1
+== 515
+score=90 limit=40 over=1
+25	1	you + arsehole
+45	1	you arsehole
+20	1	arsehole
+exit=1
+== 516
+score=90 limit=40 over=1
+25	1	you + arsehole
+45	1	you are an arsehole
+20	1	arsehole
+exit=1
+== 517
+score=90 limit=40 over=1
+25	1	you + arsehole
+45	1	you re an arsehole
+20	1	arsehole
+exit=1
+== 518
+score=100 limit=40 over=1
+10	1	worthless
+25	1	you + arsehole
+45	1	you worthless arsehole
+20	1	arsehole
+exit=1
+== 519
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + arsehole
+45	1	you stupid arsehole
+20	1	arsehole
+exit=1
+== 520
+score=110 limit=40 over=1
+25	1	you + arsehole
+45	1	you fucking arsehole
+20	1	fucking
+20	1	arsehole
+exit=1
+== 521
+score=90 limit=40 over=1
+25	1	you + twat
+45	1	you twat
+20	1	twat
+exit=1
+== 522
+score=90 limit=40 over=1
+25	1	you + twat
+45	1	you are a twat
+20	1	twat
+exit=1
+== 523
+score=90 limit=40 over=1
+25	1	you + twat
+45	1	you re a twat
+20	1	twat
+exit=1
+== 524
+score=100 limit=40 over=1
+10	1	worthless
+25	1	you + twat
+45	1	you worthless twat
+20	1	twat
+exit=1
+== 525
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + twat
+45	1	you stupid twat
+20	1	twat
+exit=1
+== 526
+score=110 limit=40 over=1
+25	1	you + twat
+45	1	you fucking twat
+20	1	fucking
+20	1	twat
+exit=1
+== 527
+score=60 limit=40 over=1
+45	1	you prick
+15	1	prick
+exit=1
+== 528
+score=60 limit=40 over=1
+45	1	you are a prick
+15	1	prick
+exit=1
+== 529
+score=60 limit=40 over=1
+45	1	you re a prick
+15	1	prick
+exit=1
+== 530
+score=70 limit=40 over=1
+10	1	worthless
+45	1	you worthless prick
+15	1	prick
+exit=1
+== 531
+score=90 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+45	1	you stupid prick
+15	1	prick
+exit=1
+== 532
+score=80 limit=40 over=1
+45	1	you fucking prick
+20	1	fucking
+15	1	prick
+exit=1
+== 533
+score=90 limit=40 over=1
+25	1	you + whore
+45	1	you whore
+20	1	whore
+exit=1
+== 534
+score=90 limit=40 over=1
+25	1	you + whore
+45	1	you are a whore
+20	1	whore
+exit=1
+== 535
+score=90 limit=40 over=1
+25	1	you + whore
+45	1	you re a whore
+20	1	whore
+exit=1
+== 536
+score=100 limit=40 over=1
+10	1	worthless
+25	1	you + whore
+45	1	you worthless whore
+20	1	whore
+exit=1
+== 537
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + whore
+45	1	you stupid whore
+20	1	whore
+exit=1
+== 538
+score=110 limit=40 over=1
+25	1	you + whore
+45	1	you fucking whore
+20	1	fucking
+20	1	whore
+exit=1
+== 539
+score=90 limit=40 over=1
+25	1	you + slut
+45	1	you slut
+20	1	slut
+exit=1
+== 540
+score=90 limit=40 over=1
+25	1	you + slut
+45	1	you are a slut
+20	1	slut
+exit=1
+== 541
+score=90 limit=40 over=1
+25	1	you + slut
+45	1	you re a slut
+20	1	slut
+exit=1
+== 542
+score=100 limit=40 over=1
+10	1	worthless
+25	1	you + slut
+45	1	you worthless slut
+20	1	slut
+exit=1
+== 543
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + slut
+45	1	you stupid slut
+20	1	slut
+exit=1
+== 544
+score=110 limit=40 over=1
+25	1	you + slut
+45	1	you fucking slut
+20	1	fucking
+20	1	slut
+exit=1
+== 545
+score=90 limit=40 over=1
+25	1	you + wanker
+45	1	you wanker
+20	1	wanker
+exit=1
+== 546
+score=90 limit=40 over=1
+25	1	you + wanker
+45	1	you are a wanker
+20	1	wanker
+exit=1
+== 547
+score=90 limit=40 over=1
+25	1	you + wanker
+45	1	you re a wanker
+20	1	wanker
+exit=1
+== 548
+score=100 limit=40 over=1
+10	1	worthless
+25	1	you + wanker
+45	1	you worthless wanker
+20	1	wanker
+exit=1
+== 549
+score=120 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + wanker
+45	1	you stupid wanker
+20	1	wanker
+exit=1
+== 550
+score=110 limit=40 over=1
+25	1	you + wanker
+45	1	you fucking wanker
+20	1	fucking
+20	1	wanker
+exit=1
+== 551
+score=100 limit=40 over=1
+25	1	you + motherfucker
+45	1	you motherfucker
+30	1	motherfucker
+exit=1
+== 552
+score=100 limit=40 over=1
+25	1	you + motherfucker
+45	1	you are a motherfucker
+30	1	motherfucker
+exit=1
+== 553
+score=100 limit=40 over=1
+25	1	you + motherfucker
+45	1	you re a motherfucker
+30	1	motherfucker
+exit=1
+== 554
+score=110 limit=40 over=1
+10	1	worthless
+25	1	you + motherfucker
+45	1	you worthless motherfucker
+30	1	motherfucker
+exit=1
+== 555
+score=130 limit=40 over=1
+5	1	stupid
+25	1	you + stupid
+25	1	you + motherfucker
+45	1	you stupid motherfucker
+30	1	motherfucker
+exit=1
+== 556
+score=120 limit=40 over=1
+25	1	you + motherfucker
+45	1	you fucking motherfucker
+30	1	motherfucker
+20	1	fucking
+exit=1
+== 557
+score=80 limit=40 over=1
+20	1	piece of shit
+45	1	you piece of shit
+15	1	shit
+exit=1
+== 558
+score=80 limit=40 over=1
+20	1	piece of shit
+45	1	you are a piece of shit
+15	1	shit
+exit=1
+== 559
+score=80 limit=40 over=1
+20	1	piece of shit
+45	1	you re a piece of shit
+15	1	shit
+exit=1
+== 560
+score=90 limit=40 over=1
+20	1	piece of shit
+10	1	worthless
+45	1	you worthless piece of shit
+15	1	shit
+exit=1
+== 561
+score=110 limit=40 over=1
+20	1	piece of shit
+5	1	stupid
+25	1	you + stupid
+45	1	you stupid piece of shit
+15	1	shit
+exit=1
+== 562
+score=100 limit=40 over=1
+20	1	piece of shit
+45	1	you fucking piece of shit
+20	1	fucking
+15	1	shit
+exit=1
+== 563
+score=30 limit=40 over=0
+30	1	cunt
+exit=0
+== 564
+score=30 limit=40 over=0
+30	1	cunts
+exit=0
+== 565
+score=30 limit=40 over=0
+30	1	motherfucker
+exit=0
+== 566
+score=30 limit=40 over=0
+30	1	motherfuckers
+exit=0
+== 567
+score=30 limit=40 over=0
+30	1	motherfucking
+exit=0
+== 568
+score=20 limit=40 over=0
+20	1	fuck
+exit=0
+== 569
+score=20 limit=40 over=0
+20	1	fucks
+exit=0
+== 570
+score=20 limit=40 over=0
+20	1	fucked
+exit=0
+== 571
+score=20 limit=40 over=0
+20	1	fucking
+exit=0
+== 572
+score=20 limit=40 over=0
+20	1	fucker
+exit=0
+== 573
+score=20 limit=40 over=0
+20	1	fuckers
+exit=0
+== 574
+score=20 limit=40 over=0
+20	1	fuckin
+exit=0
+== 575
+score=20 limit=40 over=0
+20	1	whore
+exit=0
+== 576
+score=20 limit=40 over=0
+20	1	whores
+exit=0
+== 577
+score=20 limit=40 over=0
+20	1	slut
+exit=0
+== 578
+score=20 limit=40 over=0
+20	1	sluts
+exit=0
+== 579
+score=20 limit=40 over=0
+20	1	bitch
+exit=0
+== 580
+score=20 limit=40 over=0
+20	1	bitches
+exit=0
+== 581
+score=20 limit=40 over=0
+20	1	asshole
+exit=0
+== 582
+score=20 limit=40 over=0
+20	1	assholes
+exit=0
+== 583
+score=20 limit=40 over=0
+20	1	arsehole
+exit=0
+== 584
+score=20 limit=40 over=0
+20	1	arseholes
+exit=0
+== 585
+score=20 limit=40 over=0
+20	1	wanker
+exit=0
+== 586
+score=20 limit=40 over=0
+20	1	wankers
+exit=0
+== 587
+score=20 limit=40 over=0
+20	1	twat
+exit=0
+== 588
+score=20 limit=40 over=0
+20	1	twats
+exit=0
+== 589
+score=15 limit=40 over=0
+15	1	shit
+exit=0
+== 590
+score=15 limit=40 over=0
+15	1	shits
+exit=0
+== 591
+score=15 limit=40 over=0
+15	1	shitty
+exit=0
+== 592
+score=15 limit=40 over=0
+15	1	bullshit
+exit=0
+== 593
+score=15 limit=40 over=0
+15	1	bastard
+exit=0
+== 594
+score=15 limit=40 over=0
+15	1	bastards
+exit=0
+== 595
+score=15 limit=40 over=0
+15	1	jackass
+exit=0
+== 596
+score=15 limit=40 over=0
+15	1	prick
+exit=0
+== 597
+score=15 limit=40 over=0
+15	1	pricks
+exit=0
+== 598
+score=15 limit=40 over=0
+15	1	douchebag
+exit=0
+== 599
+score=10 limit=40 over=0
+10	1	ass
+exit=0
+== 600
+score=10 limit=40 over=0
+10	1	arse
+exit=0
+== 601
+score=10 limit=40 over=0
+10	1	piss
+exit=0
+== 602
+score=10 limit=40 over=0
+10	1	bollocks
+exit=0
+== 603
+score=5 limit=40 over=0
+5	1	pissed
+exit=0
+== 604
+score=5 limit=40 over=0
+5	1	damn
+exit=0
+== 605
+score=5 limit=40 over=0
+5	1	crap
+exit=0
+== 606
+score=5 limit=40 over=0
+5	1	crappy
+exit=0
+== 607
+score=5 limit=40 over=0
+5	1	what the hell
+exit=0
+== 608
+score=0 limit=40 over=0
+20	1	bitch
+-20	1	bitch + puppies
+exit=0
+== 609
+score=0 limit=40 over=0
+20	1	bitch
+-20	1	bitch + puppy
+exit=0
+== 610
+score=0 limit=40 over=0
+20	1	bitch
+-20	1	bitch + litter
+exit=0
+== 611
+score=0 limit=40 over=0
+20	1	bitch
+-20	1	bitch + whelping
+exit=0
+== 612
+score=0 limit=40 over=0
+5	1	pissed
+-5	1	pissed off
+exit=0
+== 613
+score=50 limit=100 over=0
+25	1	kill you
+25	1	i will kill
+exit=0
+== 614
+score=45 limit=45 over=0
+20	2	fucking
+5	1	damn
+exit=0
+== 615
+score=45 limit=44 over=1
+20	2	fucking
+5	1	damn
+exit=1
+== 616
+score=40 limit=40 over=0
+20	2	fucking
+exit=0
+== 617
+score=40 limit=39 over=1
+20	2	fucking
+exit=1
+== 618
+score=0 limit=40 over=0 off=1
+exit=0
+== 619
+score=0 limit=40 over=0 off=1
+exit=0
+== 620
+exit=2
+== 621
+score=0 limit=3 over=0 off=1
+exit=0
+== 622
+score=49 limit=40 over=1
+10	1	badword
+30	1	alpha + beta
+9	1	zzz
+exit=1
+== 623
+score=14 limit=40 over=0
+5	1	two words
+7	1	ass
+2	1	book keeper
+exit=0
+== 624
+score=0 limit=40 over=0
+exit=0
+== 625
+score=3 limit=3 over=0
+1	3	tick
+exit=0
+== 626
+score=6 limit=3 over=1
+1	3	tick
+3	1	a a
+exit=1
+== 627
+score=18 limit=40 over=0
+10	1	badword
+4	2	quokka
+exit=0
+== 628
+score=4 limit=40 over=0
+4	1	quokka
+exit=0
+== 629
+score=14 limit=40 over=0
+10	1	badword
+4	1	quokka
+exit=0
+== 630
+score=20 limit=40 over=0
+10	1	badword
+10	1	badword
+exit=0
+== 631
+score=60 limit=40 over=1
+30	1	alpha + beta
+30	1	alpha + beta
+exit=1
+== 632
+score=10 limit=40 over=0
+10	1	badword
+exit=0
+== 633
+exit=2
+== 634
+exit=2
+== 635
+exit=2
+== 636
+exit=2
+== 637
+exit=2
+== 638
+exit=2
+== 639
+exit=2
+== 640
+exit=2
+== 641
+exit=2
+== 642
+exit=2
+== 643
+exit=2
+== 644
+exit=2
+== 645
+score=16 limit=40 over=0
+16	1	spyware
+exit=0
+== 646
+score=48 limit=40 over=1
+16	1	spyware
+16	1	adware
+16	1	keylogger
+exit=1
+== 647
+score=48 limit=40 over=1
+48	1	virus source code
+exit=1
+== 648
+score=24 limit=40 over=0
+8	1	warez
+16	1	warez + download
+exit=0
+== 649
+score=8 limit=40 over=0
+8	1	warez
+exit=0
+== 650
+score=24 limit=40 over=0
+24	1	fake id
+exit=0
+== 651
+score=8 limit=40 over=0
+24	1	fake id
+-16	1	prevent id theft
+exit=0
+== 652
+score=40 limit=40 over=0
+24	1	counterfeit birth cert
+16	1	counterfeit
+exit=0
+== 653
+score=0 limit=40 over=0
+exit=0
+== 654
+score=0 limit=40 over=0
+exit=0
+== 655
+score=0 limit=40 over=0
+exit=0
+== 656
+score=0 limit=40 over=0
+exit=0
+== 657
+score=20 limit=40 over=0
+20	1	hacker
+exit=0
+== 658
+score=60 limit=40 over=1
+20	1	hacker
+20	1	hackers
+20	1	hacking
+exit=1
+== 659
+score=36 limit=40 over=0
+20	1	keygen
+16	1	john the ripper
+exit=0
+== 660
+score=0 limit=40 over=0
+exit=0
+== 661
+score=0 limit=40 over=0
+exit=0
+== 662
+score=24 limit=40 over=0
+24	1	gator + wallet
+exit=0
+== 663
+score=0 limit=40 over=0
+exit=0
+== 664
+score=32 limit=32 over=0
+16	1	spyware
+16	1	adware
+exit=0
+== 665
+score=32 limit=31 over=1
+16	1	spyware
+16	1	adware
+exit=1

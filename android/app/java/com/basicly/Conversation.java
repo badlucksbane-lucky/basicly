@@ -8,7 +8,8 @@ import java.util.List;
  * its answer (no passages, no X/R tool chatter, no G lines). {@link Basicly} sends them as prior chat
  * turns before the current question, trimmed oldest-first to a token budget (Settings.historyTurns /
  * historyTokens and the context size). Questions the pipeline declined, runs that failed or were cancelled,
- * and answers with no S/T line are not kept. Pure Java; thread-safe (the UI thread may reset it while the engine
+ * turns the guardian flagged (Result.guardFlagged: STAT guard=1, whatever flagged them: the question, a skipped
+ * passage, a withheld line, a denied note), and answers with no S/T line are not kept. Pure Java; thread-safe (the UI thread may reset it while the engine
  * thread reads it). The shell's bin/ask is one-shot and has no conversation.
  */
 public final class Conversation {
@@ -24,9 +25,9 @@ public final class Conversation {
 
     private final List<Turn> turns = new ArrayList<>();
 
-    /** The exchange a finished run adds, or null when it adds none (declined, failed, no S/T line). */
+    /** The exchange a finished run adds, or null when it adds none (declined, failed, cancelled, flagged by the guardian, no S/T line). */
     public static Turn turnOf(Basicly.Result r) {
-        if (r == null || r.declined || r.error != null || r.cancelled) return null;
+        if (r == null || r.declined || r.error != null || r.cancelled || r.guardFlagged) return null;
         StringBuilder a = new StringBuilder();
         for (String l : r.modelLines) if (l.startsWith("S ") || l.startsWith("T ")) a.append(l).append('\n');
         return a.length() == 0 ? null : new Turn(r.question, a.toString());

@@ -41,6 +41,20 @@ guard_check() {
   [ "$rc" -eq 1 ] && [ -n "$GS" ] || GS="error"
   return 1
 }
+# tool_line <call> <result>: the [tool] line shown for a tool call (Basicly.toolLine; docs/architecture.md
+# "Guardian"): the first of these the guardian scores at or under its limit, so over-limit text is never shown:
+#   [tool] <call> -> <result>  |  [tool] <name> -> <result>  |  [tool] <name> -> [withheld by guardian]  |
+#   [tool] [withheld by guardian]  (always, when the guardian fails). <name> is the call's "tool" value when it is
+# [a-z_]{1,32}, else "?". Display only: the log and the next round keep the call and the result as they were.
+tool_line() {
+  local name="?" t
+  t="[tool] $1 -> $2"; guard_check "$t" && { printf '%s' "$t"; return; }
+  local re='"tool"['$' \t'']*:['$' \t'']*"([abcdefghijklmnopqrstuvwxyz_]{1,32})"'
+  [[ "$1" =~ $re ]] && name="${BASH_REMATCH[1]}"
+  t="[tool] $name -> $2"; guard_check "$t" && { printf '%s' "$t"; return; }
+  t="[tool] $name -> [withheld by guardian]"; guard_check "$t" && { printf '%s' "$t"; return; }
+  printf '%s' "[tool] [withheld by guardian]"
+}
 # The question is scored but not refused: an over-limit question only flags the turn.
 if ! guard_check "$q"; then GUARD_FLAG=1; log "GUARD question score=$GS"; fi
 
@@ -176,7 +190,7 @@ while :; do
     break
   fi
   result="$("$BASICLY_HOME/bin/tool" "$tool_json" | tr '\n' ' ')"
-  text "[tool] $tool_json -> $result"
+  text "$(tool_line "$tool_json" "$result")"
   log "R $result"
   if [[ "$result" =~ ^denied:\ guardian\ score=(-?[0-9]+|error) ]]; then
     GUARD_FLAG=1; log "GUARD note score=${BASH_REMATCH[1]}"

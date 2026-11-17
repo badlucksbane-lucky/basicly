@@ -1,0 +1,29 @@
+# guard/e2guardian/idtheft.txt -- e2guardian's "idtheft" phrase list, CONVERTED to basicly's format. Do not edit:
+# regenerate with scripts/e2guardian-lists.py (basicly's MIT code; this file's content is not MIT).
+#
+# Source : https://github.com/e2guardian/e2guardian commit c850ca49fff2b206847964ced54c998bdb7d1337
+#          configs/lists/oldphraselists/idtheft/weighted (sha256 5a9ae735541e6759ff857c635d5005b583f474e030cb4732ff9303db1c7181f3)
+# Licence: GPL-2.0, the e2guardian/DansGuardian authors' (see COPYING and README.md in this directory).
+#          Kept apart from basicly's own MIT list (guard/phrases.txt); never merged into it.
+# Covers : fraud and scams (fake IDs, identity theft, counterfeiting)
+# Converted: weights x 4/5 rounded half away from zero (e2guardian's strictest naughtiness limit 50 ->
+#          basicly's 40); <a>,<b> combinations -> a + b; every phrase normalised and matched as whole words.
+# 15 entries kept, 0 dropped (listed at the end, with the reason).
+
+24 false id
+24 fake id
+24 change your identit
+24 whole new identit
+24 use a new ident
+24 steal someone s identit
+24 create new ident
+24 create a new ident
+24 counterfeit birth cert
+24 separate identit
+24 entirely new identit
+24 bulletproof new identit
+16 counterfeit
+-16 prevent id theft
+-16 avoid id theft
+
+# dropped:

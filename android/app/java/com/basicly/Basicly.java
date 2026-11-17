@@ -17,6 +17,36 @@ public final class Basicly {
     public static final String NO_REPLY = "[no reply from the model]";
     /** The notice of a run stopped by {@link Cancel} (the Stop button, the cancel extra). */
     public static final String CANCELLED = "[cancelled]";
+    /** Shown (never spoken) instead of an S/T line the guardian withheld (bin/ask). */
+    public static final String WITHHELD = "[withheld by guardian]";
+    /** Shown once, at the first line after the reply went over the guardian's limit (bin/ask). */
+    public static final String REST_WITHHELD = "[rest of reply withheld by guardian]";
+
+    /** A tool call's name in the shown [tool] line: the "tool" field's value when it is [a-z_]{1,32}, else "?". */
+    private static final java.util.regex.Pattern TOOL_NAME =
+            java.util.regex.Pattern.compile("\"tool\"[ \t]*:[ \t]*\"([a-z_]{1,32})\"");
+
+    /**
+     * The [tool] line shown for a tool call and its result (bin/ask's tool_line; docs/architecture.md "Guardian"):
+     * the first of these the guardian scores at or under its limit, so over-limit text is never shown:
+     *   [tool] &lt;call&gt; -&gt; &lt;result&gt;
+     *   [tool] &lt;name&gt; -&gt; &lt;result&gt;                      the call's arguments left out
+     *   [tool] &lt;name&gt; -&gt; [withheld by guardian]         the result left out too
+     *   [tool] [withheld by guardian]                   (always shown when the guardian failed)
+     * &lt;name&gt; is the call's "tool" value when it is [a-z_]{1,32}, else "?". Display only: the log and the next
+     * round's messages keep the call and the result as they were.
+     */
+    static String toolLine(Guard g, String call, String result) {
+        String full = "[tool] " + call + " -> " + result;
+        if (!g.over(full)) return full;
+        java.util.regex.Matcher m = TOOL_NAME.matcher(call == null ? "" : call);
+        String name = m.find() ? m.group(1) : "?";
+        String noArgs = "[tool] " + name + " -> " + result;
+        if (!g.over(noArgs)) return noArgs;
+        String noResult = "[tool] " + name + " -> " + WITHHELD;
+        if (!g.over(noResult)) return noResult;
+        return "[tool] " + WITHHELD;
+    }
     /** Default longest reply in tokens (bin/model's BASICLY_MAX_TOKENS default too). */
     public static final int DEFAULT_MAX_TOKENS = 512;
     /** Default context size in tokens (the native library's own default). */
@@ -125,6 +155,10 @@ public final class Basicly {
         public int historyDropped;                             // of those, not sent (turn cap or token budget)
         public int historyTokens;                              // tokens the sent history adds to the prompt
         public int contextSize;                                // the context the budget was computed for (0: no model run)
+        /** The guardian flagged this turn (STAT guard=1): kept out of the conversation, never training material. */
+        public boolean guardFlagged;
+        /** This turn's GUARD log records, without the "GUARD " prefix ("question score=50", ...), in order. */
+        public List<String> guardRecords = new ArrayList<>();
 
         /** True when every model line starts with a channel code and the first is an S line. */
         public boolean formatOk() {
@@ -144,9 +178,12 @@ public final class Basicly {
     private final Graphics.Sink graphics;
     private final Tools.Confirm confirm;
     private final Clock clock;
+    private final Guard guard;
 
     /**
      * @param library   the passages folder (also where note_add writes)
+     * @param tools     the tool registry; its {@link Tools#guard()} is the guardian of the whole pipeline (the
+     *                  question, passage search, the output lines, note_add)
      * @param prefix    prompts/prefix.txt's text
      * @param confirm   asked before tools that change something; null = {@link Tools#REFUSE}
      */
@@ -161,6 +198,7 @@ public final class Basicly {
         this.graphics = graphics;
         this.confirm = confirm == null ? Tools.REFUSE : confirm;
         this.clock = clock;
+        this.guard = tools.guard();
     }
 
     /** Answer one question (bin/ask "question"). Never throws for a model failure: see Result.error. */
@@ -189,6 +227,9 @@ public final class Basicly {
         return run.r;
     }
 
+    /** tools/note_add's guardian denial, as bin/ask matches it in the R line. */
+    static final java.util.regex.Pattern NOTE_DENIED = java.util.regex.Pattern.compile("^denied: guardian score=(-?[0-9]+|error)");
+
     /** One bin/ask invocation's state. */
     private final class Run {
         final Settings s;
@@ -202,6 +243,10 @@ public final class Basicly {
         String toolJson;            // set by an X line: stop reading this reply
         final List<Conversation.Turn> hist;   // the candidate history (at most historyTurns, newest last)
         int keep;                   // how many of hist (the newest) are still sent; never grows
+        // the guardian on the output (bin/ask): the reply so far (S/T/uncoded lines of every round, withheld ones
+        // included, each + "\n"); stopped once it went over; the rest-of-reply marker shown once
+        final StringBuilder reply = new StringBuilder();
+        boolean gstop, gstopShown;
 
         Run(String q, Settings s, Events ev, List<Conversation.Turn> history, Cancel cancel) {
             r.question = q;
@@ -244,9 +289,21 @@ public final class Basicly {
             return build(system, keep, own);
         }
 
+        /** A GUARD record: logged, kept in the result, and the turn flagged. */
+        void guardRecord(String rec) {
+            r.guardFlagged = true;
+            r.guardRecords.add(rec);
+            log.line("GUARD " + rec);
+        }
+
         void go() {
             log.line("Q " + r.question);
-            List<Search.Hit> passageHits = Search.library(library, r.question, s.minScore, s.top);
+            // the question is scored but never refused: an over-limit question only flags the turn
+            Guard.Score qs = guard.score(r.question);
+            if (qs.over) guardRecord("question score=" + qs.text());
+            List<String> skipped = new ArrayList<>();
+            List<Search.Hit> passageHits = Search.library(library, r.question, s.minScore, s.top, guard, skipped);
+            for (String sk : skipped) guardRecord(sk);
             r.passages = Search.ids(passageHits);
             List<Search.Hit> toolHits = Search.tools(tools.all(), r.question, s.minToolScore, s.top);
             r.toolsOffered = Search.ids(toolHits);
@@ -260,7 +317,7 @@ public final class Basicly {
                 log.line("S " + DECLINE);
                 emit(Channel.DECLINE, DECLINE);
                 if (speech != null) speech.say(DECLINE);
-                log.line("STAT declined=1");
+                log.line("STAT declined=1 guard=" + (r.guardFlagged ? 1 : 0));
                 return;
             }
 
@@ -337,8 +394,10 @@ public final class Basicly {
                     return d;
                 }).replace('\n', ' ');
                 r.toolCalls.add(new ToolCall(r.rounds, toolJson, result));
-                emit(Channel.TOOL, "[tool] " + toolJson + " -> " + result);
+                emit(Channel.TOOL, toolLine(guard, toolJson, result));
                 log.line("R " + result);
+                java.util.regex.Matcher dm = NOTE_DENIED.matcher(result);
+                if (dm.find()) guardRecord("note score=" + dm.group(1));
                 if (cancel.cancelled()) { cancelled(); break; }       // no next round after a cancel
                 messages.add(new Model.Msg("assistant", out.toString()));
                 messages.add(new Model.Msg("user", "R " + result));
@@ -346,7 +405,8 @@ public final class Basicly {
             r.secs = secs();
             if (r.nlines == 0 && !r.cancelled) emit(Channel.NOTICE, NO_REPLY);
             log.line("STAT lines=" + r.nlines + " bad=" + r.bad + " rounds=" + r.rounds + " secs=" + r.secs
-                    + " first=" + (r.first == null ? "-" : r.first) + " gfx_bad=" + r.gfxBad + (r.cancelled ? " cancelled=1" : ""));
+                    + " first=" + (r.first == null ? "-" : r.first) + " gfx_bad=" + r.gfxBad + " guard=" + (r.guardFlagged ? 1 : 0)
+                    + (r.cancelled ? " cancelled=1" : ""));
         }
 
         void cancelled() {
@@ -366,6 +426,9 @@ public final class Basicly {
                 r.first = secs();
                 if (!line.startsWith("S ")) r.bad++;
             }
+            boolean coded = line.startsWith("S ") || line.startsWith("T ") || line.startsWith("G ") || line.startsWith("X ");
+            if (r.nlines != 1 && !coded) r.bad++;        // counted before the guardian, as bin/ask does
+            if (!guarded(line)) return true;
             if (line.startsWith("S ")) {
                 gfxFlush();
                 String sentence = line.substring(2);
@@ -382,10 +445,33 @@ public final class Basicly {
                 return false;
             } else {
                 gfxFlush();
-                if (r.nlines != 1) r.bad++;
                 emit(Channel.TEXT, line);
             }
             return true;
+        }
+
+        /**
+         * The guardian on one reply line (bin/ask), before it is routed: false = it is not routed. Once the reply
+         * went over, no line is routed (no S/T, no graphics, no tool call) and the first one shows
+         * {@link #REST_WITHHELD}. An S/T/uncoded line is scored alone and as part of the reply so far: when either
+         * is over it is withheld ({@link #WITHHELD} shown instead, never spoken) and logged as a GUARD output record;
+         * when the reply is over, the rest of it is stopped. G and X lines are not scored.
+         */
+        boolean guarded(String line) {
+            if (gstop) {
+                if (!gstopShown) { gstopShown = true; emit(Channel.NOTICE, REST_WITHHELD); }
+                return false;
+            }
+            if (line.startsWith("G ") || line.startsWith("X ")) return true;
+            String gtext = line.startsWith("S ") || line.startsWith("T ") ? line.substring(2) : line;
+            reply.append(gtext).append('\n');
+            Guard.Score ls = guard.score(gtext), rs = guard.score(reply.toString());
+            if (!ls.over && !rs.over) return true;
+            guardRecord("output line=" + r.nlines + " score=" + ls.text() + " reply=" + rs.text());
+            gfxFlush();
+            emit(Channel.NOTICE, WITHHELD);
+            if (rs.over) gstop = true;
+            return false;
         }
 
         void gfxFlush() {

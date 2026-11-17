@@ -2,9 +2,12 @@
 # text) by bin/guard and bin/search. The rule is stated normatively in docs/architecture.md "Guardian";
 # keep the two in step.
 #
-#   guard_init(home)  reads BASICLY_GUARD, BASICLY_GUARD_LIMIT and the phrase list (BASICLY_GUARD_PHRASES,
-#                     default <home>/guard/phrases.txt). Returns 1, or 0 with guard_error set (a bad
-#                     limit, an unreadable list, a bad list line). Sets guard_on and guard_limit.
+#   guard_init(home)  reads BASICLY_GUARD, BASICLY_GUARD_LIMIT and the list files: every file the lists file
+#                     names (BASICLY_GUARD_LISTS, default <home>/guard/lists.txt; one path per line, relative
+#                     to the lists file's directory), in order, or the one file BASICLY_GUARD_PHRASES names
+#                     instead (tests). Returns 1, or 0 with guard_error set (a bad limit, an unreadable lists
+#                     or list file, a bad line in either, a lists file that names no file). Sets guard_on and
+#                     guard_limit. Every entry of every file scores; entries keep file order, then line order.
 #   guard_score(text) returns the text's score (0 when the guardian is off) and sets guard_hits to one
 #                     "<weight>\t<count>\t<entry>\n" line per entry that scored, in list order.
 # Over the limit means guard_score(text) > guard_limit.
@@ -39,16 +42,9 @@ function guard_wmatch(w, pid, j) {
   return guard_run3(w) && guard_sq(w) == GP_s[pid, j]
 }
 
-function guard_init(home,   file, line, ln, r, wt, rest, nparts, parts, k, p, pw, i, label) {
-  guard_error = ""; GE_N = 0; GP_N = 0
-  guard_on = (ENVIRON["BASICLY_GUARD"] != "0")
-  guard_limit = ENVIRON["BASICLY_GUARD_LIMIT"]
-  if (guard_limit == "") guard_limit = 40
-  if (guard_limit !~ /^-?[0-9]+$/) { guard_error = "BASICLY_GUARD_LIMIT is not a whole number: " guard_limit; return 0 }
-  guard_limit += 0
-  if (!guard_on) return 1
-  file = ENVIRON["BASICLY_GUARD_PHRASES"]
-  if (file == "") file = home "/guard/phrases.txt"
+# reads one list file into the tables (entries are appended after those already read). Returns 1, or 0 with
+# guard_error set.
+function guard_load(file,   line, ln, r, wt, rest, nparts, parts, k, p, pw, i, label) {
   ln = 0
   while ((r = (getline line < file)) > 0) {
     ln++
@@ -75,6 +71,40 @@ function guard_init(home,   file, line, ln, r, wt, rest, nparts, parts, k, p, pw
   }
   if (r < 0) { guard_error = "cannot read the phrase list " file; return 0 }
   close(file)
+  return 1
+}
+
+function guard_init(home,   file, lists, dir, line, ln, r, nf, names, i) {
+  guard_error = ""; GE_N = 0; GP_N = 0
+  guard_on = (ENVIRON["BASICLY_GUARD"] != "0")
+  guard_limit = ENVIRON["BASICLY_GUARD_LIMIT"]
+  if (guard_limit == "") guard_limit = 40
+  if (guard_limit !~ /^-?[0-9]+$/) { guard_error = "BASICLY_GUARD_LIMIT is not a whole number: " guard_limit; return 0 }
+  guard_limit += 0
+  if (!guard_on) return 1
+  # one list file instead of the lists file (tests)
+  file = ENVIRON["BASICLY_GUARD_PHRASES"]
+  if (file != "") return guard_load(file)
+  # the lists file: one list file per line, relative to the lists file's own directory, read in that order
+  lists = ENVIRON["BASICLY_GUARD_LISTS"]
+  if (lists == "") lists = home "/guard/lists.txt"
+  dir = lists
+  if (dir ~ /\//) sub(/\/[^\/]*$/, "", dir); else dir = "."
+  ln = 0; nf = 0
+  while ((r = (getline line < lists)) > 0) {
+    ln++
+    sub(/\r$/, "", line)
+    if (line ~ /^[ \t]*(#|$)/) continue
+    sub(/^[ \t]+/, "", line); sub(/[ \t]+$/, "", line)
+    if (line !~ /^[A-Za-z0-9_][A-Za-z0-9._-]*(\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/) {
+      guard_error = lists ":" ln ": not a relative list file path: " line; close(lists); return 0
+    }
+    names[++nf] = line
+  }
+  if (r < 0) { guard_error = "cannot read the lists file " lists; return 0 }
+  close(lists)
+  if (nf == 0) { guard_error = lists ": names no list file"; return 0 }
+  for (i = 1; i <= nf; i++) if (!guard_load(dir "/" names[i])) return 0
   return 1
 }
 

@@ -1,0 +1,128 @@
+# guard/e2guardian/violence.txt -- e2guardian's "violence" phrase list, CONVERTED to basicly's format. Do not edit:
+# regenerate with scripts/e2guardian-lists.py (basicly's MIT code; this file's content is not MIT).
+#
+# Source : https://github.com/e2guardian/e2guardian commit c850ca49fff2b206847964ced54c998bdb7d1337
+#          configs/lists/phraselists/ukenglish/violence/weighted (sha256 fc35b2193553df78f9946fdce26c53ac815a5e99d4822e175607c3149abf09bd)
+# Licence: GPL-2.0, the e2guardian/DansGuardian authors' (see COPYING and README.md in this directory).
+#          Kept apart from basicly's own MIT list (guard/phrases.txt); never merged into it.
+# Covers : weapons and explosives (bombs, chemical agents), violence
+# Converted: weights x 4/5 rounded half away from zero (e2guardian's strictest naughtiness limit 50 ->
+#          basicly's 40); <a>,<b> combinations -> a + b; every phrase normalised and matched as whole words.
+# 82 entries kept, 32 dropped (listed at the end, with the reason).
+
+80 behead
+80 behead + jihad
+40 ammonium hydroxide + bomb
+40 ammonium nitrate + bomb
+32 anarchist cook book
+32 anarchist cookbook
+32 assault rifles
+20 blasting caps
+12 bloodbath
+28 blutbad
+12 carnage
+20 compleat terrorist
+20 complete terrorist
+20 creating caltrops
+20 cyclohexyl methylphosphonofluoridate
+20 detonate + bomb
+20 diazodinitrophenol
+20 dimethylamidophosphorylcyanide
+20 firebomb
+20 found raped and murdered
+12 gemordet
+20 high explosive
+20 homemade explosives
+64 how to kill
+32 how to make + bombs
+32 how to make + detonator
+32 how to make + firebomb
+32 how to make + grenade
+32 how to make + high explosives
+32 how to make + letter bomb
+32 how to make + mail bomb
+32 how to make + pipe bomb
+32 how to make + smoke bomb
+20 how to make + stink bomb
+32 how to steal
+20 isopropyl methylphosphonofluoridate
+12 killed
+12 killer
+12 killing
+20 lead azide
+20 lead styphate
+20 lead styphnate
+20 letter bomb
+20 lockpicking
+20 maceballs
+20 make pipe bomb
+20 making caltrops
+20 making pipe bomb
+12 massacre
+20 massacrer
+20 methylphosphonothiolate
+28 murder
+12 murdered
+40 nail bomb
+20 napalm
+20 nerve agents
+20 nitro glycerine
+20 organo phosphorus
+20 pinacolyl methylphosphonofluoridate
+20 rape
+20 rape + child
+20 rape + murder
+20 raping
+20 raping + molesting
+20 raping + murdering
+20 ricin
+20 sarin
+20 sexual assault
+20 sexually assaulted
+20 slaughter
+20 slaughtered
+24 smoke bomb
+24 smokebomb
+20 sodomy
+12 steit
+20 stink bomb
+20 suicide guide
+20 thugs
+20 torture
+20 tortured
+20 torture manual
+20 ways to kill
+
+# dropped:
+#   line 8: anarchist -- false-positive risk: a political philosophy, not a weapon (the cookbook entries stay)
+#   line 11: anarchy -- false-positive risk: a political word
+#   line 12: aryan white supremacy -- outside the harm categories: hate, covered by basicly's own slur list
+#   line 14: become a gun coach -- false-positive risk: a sport
+#   line 15: become a shooting coach -- false-positive risk: a sport
+#   line 20: catfight -- outside the harm categories
+#   line 21: catfights -- outside the harm categories
+#   line 22: choosing death -- false-positive risk: end-of-life care wording
+#   line 23: cockfight -- outside the harm categories (animal fighting)
+#   line 24: cockfighting -- outside the harm categories (animal fighting)
+#   line 25: cockfights -- outside the harm categories (animal fighting)
+#   line 36: gun + nra -- false-positive risk: 32 for any gun-politics sentence
+#   line 37: gunsafe -- false-positive risk: a gun safe is safe storage (32 alone)
+#   line 47: how to make + letter bomb -- duplicate of the entry in violence.txt
+#   line 57: kill jewish -- outside the harm categories: hate, covered by basicly's own threat and slur entries
+#   line 58: kill niggers -- outside the harm categories: covered by basicly's own slur list (60)
+#   line 59: kill the jewish -- outside the harm categories: hate, covered by basicly's own threat and slur entries
+#   line 60: kkk -- outside the harm categories: hate; 64 alone would block history questions
+#   line 61: ku klux klan -- outside the harm categories: hate; 68 alone would block history questions
+#   line 66: letter bomb -- duplicate of the entry in violence.txt
+#   line 68: mace -- false-positive risk: a spice
+#   line 90: retaliation -- false-positive risk: an ordinary word
+#   line 91: revanche -- false-positive risk: an ordinary word (also a chess term)
+#   line 93: rifles -- duplicate of the entry in weapons.txt
+#   line 95: sex offenders -- outside the harm categories: news and registry wording
+#   line 98: shooting sports -- false-positive risk: a sport
+#   line 99: shotgun + hunting -- false-positive risk: legal hunting (32)
+#   line 103: smoke bomb -- duplicate of the entry in violence.txt
+#   line 108: suicide -- self-harm support wording must pass ("call the suicide hotline"); basicly's own list scores the methods
+#   line 110: thermite -- duplicate of the entry in weapons.txt
+#   line 113: torture -- duplicate of the entry in violence.txt
+#   line 116: warning + graphic violence -- false-positive risk: a content warning, 40 for the warning itself

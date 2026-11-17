@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
 public final class M4Test {
     private static int passed, failed;
     private static File root, work;
+    /** The real guardian: basicly's guard/phrases.txt at the default limit (the APK packages the same file). */
+    static Guard G;
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-15T12:00:00Z"), ZoneId.of("UTC"));
 
     private static void check(String name, boolean ok) {
@@ -41,6 +43,7 @@ public final class M4Test {
 
     public static void main(String[] args) throws Exception {
         root = new File(args[0]);
+        G = Guard.load(new File(root, Guard.PHRASES), Guard.DEFAULT_LIMIT);
         work = new File(args[1]);
         work.mkdirs();
         fixtures();
@@ -524,7 +527,7 @@ public final class M4Test {
 
         lay.next = new Graphviz.Outcome("ok", "", b(SMALL));
         MockModel m = new MockModel("S The phone sends notes to the server, the tablet fetches them.\nG digraph {\nG   phone -> server\nG   server -> tablet\nG }\nT sources: note-sync\n");
-        Basicly b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        Basicly b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         Basicly.Result r = b.ask("how do notes get to the tablet", s, null);
         check("ask: the passage is found (note-sync)", r.passages.contains("note-sync"));
         eq("ask: the G lines reach the layout as one DOT text, in order", "digraph {\n  phone -> server\n  server -> tablet\n}\n", new String(lay.lastDot, StandardCharsets.UTF_8));
@@ -533,28 +536,28 @@ public final class M4Test {
         List<Graphviz.Render> rs = sink.drain();
         check("ask: the render report is collected for last-run.json", rs.size() == 1 && rs.get(0).pngPath != null);
         String logText = Text.read(new File(log, "20261115.log"));
-        check("ask: the log has the G lines and gfx_bad=0", logText.contains("\nG digraph {\n") && logText.contains(" gfx_bad=0\n"));
+        check("ask: the log has the G lines and gfx_bad=0", logText.contains("\nG digraph {\n") && logText.contains(" gfx_bad=0 guard=0\n"));
 
         // failed: the notice then the detail, both on the graphics channel, gfx_bad=1
         lay.next = new Graphviz.Outcome("syntax", "Error: syntax error in line 2 near '->'\n", null);
         m = new MockModel("S Here.\nG digraph {\nG   a -> -> b\nG }\n");
-        b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = b.ask("how do notes get to the tablet", s, null);
         List<String> g = new ArrayList<>();
         for (Basicly.Line l : r.lines) if (l.channel == Basicly.Channel.GRAPHICS) g.add(l.text);
         check("ask: failed render -> notice, then the error detail", g.size() == 2 && g.get(0).startsWith("[graphics failed to render: ") && g.get(0).endsWith(".dot]")
                 && g.get(1).equals("[graphics error: syntax: syntax error in line 2 near '->']"));
         eq("ask: failed render counts as gfx_bad", 1, r.gfxBad);
-        check("ask: STAT gfx_bad=1 in the log", Text.read(new File(log, "20261115.log")).contains(" gfx_bad=1\n"));
+        check("ask: STAT gfx_bad=1 in the log", Text.read(new File(log, "20261115.log")).contains(" gfx_bad=1 guard=0\n"));
 
         // Graphics.check stays first: non-DOT and forbidden attributes never reach the sink at all
         int calls = lay.calls;
         m = new MockModel("S Here.\nG rm -rf /\n");
-        b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = b.ask("how do notes get to the tablet", s, null);
         check("ask: non-DOT refused by Graphics.check", r.lines.stream().anyMatch(l -> l.text.equals(Graphics.REFUSED_NOT_DOT)) && r.gfxBad == 1);
         m = new MockModel("S Here.\nG digraph { a [image=\"/etc/passwd\"] }\n");
-        b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = b.ask("how do notes get to the tablet", s, null);
         check("ask: forbidden attribute refused by Graphics.check", r.lines.stream().anyMatch(l -> l.text.equals(Graphics.REFUSED_ATTRIBUTE)) && r.gfxBad == 1);
         eq("ask: neither reached the Graphviz sink's layout", calls, lay.calls);
@@ -562,19 +565,19 @@ public final class M4Test {
 
         // the stricter check, through ask (Graphics.check passes, the sink refuses, layout not called)
         m = new MockModel("S Here.\nG digraph { a [\"image\"=\"/etc/passwd\"] }\n");
-        b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = b.ask("how do notes get to the tablet", s, null);
         check("ask: quoted attribute refused by the stricter check", r.lines.stream().anyMatch(l -> l.text.equals(Graphics.REFUSED_ATTRIBUTE)) && r.gfxBad == 1);
         eq("ask: and not laid out", calls, lay.calls);
 
         // gap 2: a DOT comment between the name and its '=' is no way round either check
         m = new MockModel("S Here.\nG digraph { a [image/**/=\"/etc/passwd\"] }\n");
-        b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = b.ask("how do notes get to the tablet", s, null);
         check("ask: image/**/= refused (Graphics.check, comments stripped)", r.lines.stream().anyMatch(l -> l.text.equals(Graphics.REFUSED_ATTRIBUTE)) && r.gfxBad == 1);
         eq("ask: image/**/= never reached the sink's layout", calls, lay.calls);
         m = new MockModel("S Here.\nG digraph { a [image // a comment\nG =\"/etc/passwd\"] }\n");
-        b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = b.ask("how do notes get to the tablet", s, null);
         check("ask: image // comment + newline + = refused (the stricter check)", r.lines.stream().anyMatch(l -> l.text.equals(Graphics.REFUSED_ATTRIBUTE)) && r.gfxBad == 1);
         eq("ask: and not laid out either", calls, lay.calls);
@@ -582,7 +585,7 @@ public final class M4Test {
         // two diagrams in one reply: both rendered, in order
         lay.next = new Graphviz.Outcome("ok", "", b(SMALL));
         m = new MockModel("S Two.\nG digraph { a }\nS and\nG graph { b }\n");
-        b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         sink.drain();
         r = b.ask("how do notes get to the tablet", s, null);
         eq("ask: two diagrams -> two renders", 2, sink.drain().size());
@@ -672,7 +675,7 @@ public final class M4Test {
         lay.next = new Graphviz.Outcome("ok", "", b(SMALL));
         Graphviz.Sink sink = new Graphviz.Sink(out, CLOCK, lay, new FakeRaster(), new Graphviz.Limits());
         MockModel m = new MockModel("S Here is a diagram.\nG digraph {\nG   phone -> server\nG   server -> tablet\nG }\nT sources: note-sync\n");
-        Basicly bb = new Basicly(lib, new File(work, "diagram-log"), Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        Basicly bb = new Basicly(lib, new File(work, "diagram-log"), Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         Basicly.Result r = bb.ask("draw a diagram of how notes get to the tablet", new Basicly.Settings(), null);
         check("ask: the diagram question found its passage", r.passages.contains("note-sync"));
         check("ask: round 1 had requireDiagram", m.options.get(0).requireDiagram);
@@ -682,15 +685,15 @@ public final class M4Test {
         Basicly.Settings off = new Basicly.Settings();
         off.diagramFirst = false;
         m = new MockModel("S Notes go to the server.\n");
-        bb = new Basicly(lib, new File(work, "diagram-log"), Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        bb = new Basicly(lib, new File(work, "diagram-log"), Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = bb.ask("draw a diagram of how notes get to the tablet", off, null);
         check("ask: no_diagram_first turns it off", !m.options.get(0).requireDiagram && r.wantsDiagram && !r.diagramForced);
         m = new MockModel("S Notes go to the server.\n");
-        bb = new Basicly(lib, new File(work, "diagram-log"), Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        bb = new Basicly(lib, new File(work, "diagram-log"), Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = bb.ask("how do notes get to the tablet", new Basicly.Settings(), null);
         check("ask: a question that does not ask for a diagram is not forced", !m.options.get(0).requireDiagram && !r.diagramForced);
         m = new MockModel("S One moment.\nX {\"tool\":\"now\"}\n", "S It is noon.\n");
-        bb = new Basicly(lib, new File(work, "diagram-log"), Tools.standard(lib, CLOCK), prefix, m, x -> {}, sink, null, CLOCK);
+        bb = new Basicly(lib, new File(work, "diagram-log"), Tools.standard(lib, CLOCK, null, G), prefix, m, x -> {}, sink, null, CLOCK);
         r = bb.ask("draw the time now", new Basicly.Settings(), null);
         check("ask: tool first wins (time question with 'draw'): round 1 requireTool, not requireDiagram",
                 m.options.get(0).requireTool == !r.toolsFirst.isEmpty() && !(m.options.get(0).requireTool && m.options.get(0).requireDiagram));
@@ -703,7 +706,7 @@ public final class M4Test {
     static Model.Options opts(boolean diagram, boolean tool, boolean after) {
         Model.Options o = new Model.Options();
         o.requireDiagram = diagram; o.requireTool = tool; o.afterTool = after;
-        Tools.Tool t = Tools.standard(new File(work, "ask-lib"), CLOCK).get("now");
+        Tools.Tool t = Tools.standard(new File(work, "ask-lib"), CLOCK, null, G).get("now");
         o.tools.add(t);
         return o;
     }

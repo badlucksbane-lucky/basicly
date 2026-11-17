@@ -13,7 +13,8 @@ import java.util.Set;
  * Keyword search, a line-for-line port of basicly's {@code bin/search} (awk): passages in the library
  * folder ({@code *.txt}, header up to the first blank line, {@code source: model} skipped) or tools
  * (their {@code # desc:} and {@code # words:} lines). Score = how many distinct query terms appear as
- * whole words; sorted score desc, then id asc; top N. Pure Java; parity with the shell is tested in
+ * whole words; sorted score desc, then id asc; top N. Passages the guardian scores over its limit are
+ * skipped ({@link Guard}). Pure Java; parity with the shell is tested in
  * tests/run.sh over the same files.
  */
 public final class Search {
@@ -83,15 +84,22 @@ public final class Search {
 
     /**
      * Search {@code dir}/*.txt. {@code min} null = the default for the query; {@code top} = BASICLY_TOP.
-     * Unreadable files are skipped.
+     * Unreadable files are skipped. A passage whose body the guardian scores over its limit is skipped too
+     * (bin/search: in every mode, so the passage comparison of {@link #first} never sees it); if the guardian
+     * failed, no passage is returned. Each passage skipped this way that matched the question (score &gt;= the
+     * minimum) is added to {@code skipped} (when not null) as {@code passage-skipped id=<id> score=<n|error>},
+     * in file-name order: bin/search's BASICLY_GUARD_REPORT lines, logged by {@link Basicly} as GUARD records.
+     * {@code guard} must not be null: there is no unguarded passage search.
      */
-    public static List<Hit> library(File dir, String query, Integer min, int top) {
+    public static List<Hit> library(File dir, String query, Integer min, int top, Guard guard, List<String> skipped) {
+        if (guard == null) throw new IllegalArgumentException("no guardian");
         List<String> terms = terms(query);
         List<Hit> hits = new ArrayList<>();
         if (terms.isEmpty() || dir == null) return hits;
         int m = min != null ? min : defaultMin(terms.size());
         File[] files = dir.listFiles();
         if (files == null) return hits;
+        Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
         for (File f : files) {
             String name = f.getName();
             // the shell's glob: *.txt, no dot-files, and awk skips directories
@@ -99,19 +107,30 @@ public final class Search {
             String text;
             try { text = Text.read(f); } catch (IOException e) { continue; }
             String id = name.substring(0, name.length() - 4);
-            Integer s = passageScore(terms, text);
-            if (s != null && s >= m) hits.add(new Hit(s, id));
+            StringBuilder body = new StringBuilder();
+            Integer s = passageScore(terms, text, body);
+            if (s == null || s < m) continue;
+            Guard.Score g = guard.score(body.toString());
+            if (g.over) {
+                if (skipped != null) skipped.add("passage-skipped id=" + id + " score=" + g.text());
+                continue;
+            }
+            hits.add(new Hit(s, id));
         }
         return sortTop(hits, top);
     }
 
     /** The passage's score, or null when it is not searched (source: model, or an empty file). */
     static Integer passageScore(List<String> terms, String text) {
+        return passageScore(terms, text, new StringBuilder());
+    }
+
+    /** ... and its normalised body (the text below the header) appended to {@code body}. */
+    static Integer passageScore(List<String> terms, String text, StringBuilder body) {
         List<String> lines = Text.awkLines(text);
         if (lines.isEmpty()) return null;            // awk never sees a record: nothing is printed
         boolean inhead = true;
         String src = "";
-        StringBuilder body = new StringBuilder();
         for (String line : lines) {
             if (inhead && isBlank(line)) { inhead = false; continue; }
             if (inhead) {

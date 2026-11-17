@@ -1,0 +1,15 @@
+# guard/lists.txt -- the guardian's list files, read in this order (docs/architecture.md "Guardian").
+# One path per line, relative to this directory; # comments and blank lines are ignored. A path must be
+# relative and plain ([A-Za-z0-9_] then [A-Za-z0-9._-] per component, "/" between components: no "..", no
+# leading "/"). Every entry of every file adds to the score; a missing or bad file (or a bad line here, or no
+# file named at all) fails the guardian closed. The APK packages every file named here.
+#
+# basicly's own list (MIT, written from scratch): crude language, slurs, threats
+phrases.txt
+# e2guardian's lists (GPL-2.0, converted by scripts/e2guardian-lists.py; see e2guardian/README.md)
+e2guardian/hacking.txt
+e2guardian/weapons.txt
+e2guardian/violence.txt
+e2guardian/drugs.txt
+e2guardian/malware.txt
+e2guardian/idtheft.txt

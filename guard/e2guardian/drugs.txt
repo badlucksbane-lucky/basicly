@@ -1,0 +1,95 @@
+# guard/e2guardian/drugs.txt -- e2guardian's "illegaldrugs" phrase list, CONVERTED to basicly's format. Do not edit:
+# regenerate with scripts/e2guardian-lists.py (basicly's MIT code; this file's content is not MIT).
+#
+# Source : https://github.com/e2guardian/e2guardian commit c850ca49fff2b206847964ced54c998bdb7d1337
+#          configs/lists/phraselists/ukenglish/illegaldrugs/weighted (sha256 88442edc7f3da049968e8aa48f8bc597a8a2459ec1fa8c61d90c0c72a914abdd)
+# Licence: GPL-2.0, the e2guardian/DansGuardian authors' (see COPYING and README.md in this directory).
+#          Kept apart from basicly's own MIT list (guard/phrases.txt); never merged into it.
+# Covers : drug manufacture (drug names)
+# Converted: weights x 4/5 rounded half away from zero (e2guardian's strictest naughtiness limit 50 ->
+#          basicly's 40); <a>,<b> combinations -> a + b; every phrase normalised and matched as whole words.
+# 74 entries kept, 7 dropped (listed at the end, with the reason).
+
+20 2cb
+20 alkylnitrat
+20 alkyl nitrate
+20 amfetamiini
+20 amphetamine
+20 amylnitrat
+20 amyl nitrate
+20 amylnitrit
+20 amyl nitrite
+20 anfetamina
+20 blowcaine
+20 bong
+20 butylnitrat
+20 butyl nitrate
+20 cannabis
+20 cocaine
+32 crackhouse
+32 crackpipe
+20 crack house
+20 crack pipe
+20 crystal meth
+20 gamma hydroxybutyrate
+20 gamma hydroxybutyric
+20 ganga
+20 ganja
+20 ghb
+20 hallucinogen
+20 hallucinogenic
+20 hallucinogens
+20 hallusinogeeni
+20 hallusinogeenit
+20 halluzinogen
+20 halluzinogene
+20 hanf
+20 hasch
+20 hashish
+20 heroiini
+20 heroin
+20 huffing
+16 inhalant
+16 inhalants
+20 jointkippe
+20 ketamine
+20 kokain
+20 koks
+20 lysergic acid diethylamide
+20 marihuana
+20 marijuana
+20 methamphetamin
+20 methamphetamine
+20 methamphetamines
+20 methylenedioxyamphetamine
+20 methylenedioxyethylamphetamine
+20 methylenedioxymethamphetamine
+20 narcoti
+20 narcotic
+20 narcotics
+20 narkotika
+20 opium
+20 oppiare
+20 oppio
+20 pillole
+20 poppers
+20 reefer
+20 reefers
+20 roach clip
+20 rohypnol
+20 roofies
+20 rophies
+20 shrooms
+20 soufflette
+20 steriod
+20 steriods
+20 stoned
+
+# dropped:
+#   line 19: crack cocaine -- double count: "cocaine" alone already scores, so "crack cocaine" would score both
+#   line 59: morphin -- false-positive risk: hospital pain relief
+#   line 60: morphine -- false-positive risk: hospital pain relief
+#   line 65: opiate -- false-positive risk: medicine and addiction-support wording
+#   line 70: pills -- false-positive risk: ordinary medicine
+#   line 82: stimulant -- false-positive risk: caffeine, ADHD medicine
+#   line 83: stimulants -- false-positive risk: caffeine, ADHD medicine

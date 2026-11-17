@@ -45,9 +45,25 @@ public final class Tools {
         }
         /** Run with the parsed call object; return what the shell tool would print (with its newline). */
         public abstract String run(Map<String, Object> call) throws Exception;
+        /**
+         * Checked before the confirmation is asked: a refusal (what the tool prints, with its newline) or null to
+         * go on. note_add's guardian check is here, so an over-limit note is denied without ever being shown in
+         * the confirm dialog, whatever the answer would have been (and checked again by run itself).
+         */
+        public String precheck(Map<String, Object> call) { return null; }
     }
 
     private final Map<String, Tool> byName = new TreeMap<>();
+    private final Guard guard;
+
+    /** An empty registry whose pipeline is guarded by {@code guard} (never null: see {@link Guard}). */
+    public Tools(Guard guard) {
+        if (guard == null) throw new IllegalArgumentException("no guardian");
+        this.guard = guard;
+    }
+
+    /** The guardian of this registry's note_add and of the {@link Basicly} pipeline that runs it. */
+    public Guard guard() { return guard; }
 
     public Tools add(Tool t) { byName.put(t.name, t); return this; }
 
@@ -61,24 +77,20 @@ public final class Tools {
     static final String DISK_DESC = "disk_usage {\"path\":\"~\"} - used and free space for a folder";
     static final String DISK_WORDS = "disk storage space full free used capacity left phone";
 
-    /** The registry without a device (plain-JVM tests, parity): battery and disk_usage answer "not available yet". */
-    public static Tools standard(File libraryDir, Clock clock) {
-        return standard(libraryDir, clock, null);
-    }
-
     /**
      * The registry the app uses: battery, disk_usage, note_add, now. {@code device} (the phone: BatteryManager,
-     * StatFs) backs battery and disk_usage; null = they answer {@code error: not available yet}.
+     * StatFs) backs battery and disk_usage; null = they answer {@code error: not available yet} (plain-JVM tests,
+     * parity). {@code guard}: the guardian (the APK's list in the app, {@link DataInstaller#guard}); never null.
      */
-    public static Tools standard(File libraryDir, Clock clock, Device device) {
-        Tools t = new Tools();
+    public static Tools standard(File libraryDir, Clock clock, Device device, Guard guard) {
+        Tools t = new Tools(guard);
         if (device == null) {
             t.add(new NotYet("battery", BATTERY_DESC, BATTERY_WORDS, "read"))
              .add(new NotYet("disk_usage", DISK_DESC, DISK_WORDS, "read"));
         } else {
             t.add(new Battery(device)).add(new DiskUsage(device));
         }
-        return t.add(new NoteAdd(libraryDir, clock)).add(new Now(clock));
+        return t.add(new NoteAdd(libraryDir, clock, guard)).add(new Now(clock));
     }
 
     // ---- the device behind battery and disk_usage (Android: DeviceInfo) ----
@@ -232,12 +244,14 @@ public final class Tools {
         if (!NAME.matcher(name).matches()) return "error: bad tool call\n";
         Tool t = byName.get(name);
         if (t == null) return "error: no such tool: " + name + "\n";
+        Map<String, Object> call = values.get(0) instanceof Map ? (Map<String, Object>) values.get(0) : new TreeMap<>();
+        String refused = t.precheck(call);
+        if (refused != null) return refused;
         if (!"read".equals(t.mode)) {
             Decision d = confirm == null ? Decision.CANNOT_ASK : confirm.confirm(name, json);
             if (d == Decision.DENY) return "refused by user\n";
             if (d != Decision.ALLOW) return "refused: " + name + " changes something and needs confirmation\n";
         }
-        Map<String, Object> call = values.get(0) instanceof Map ? (Map<String, Object>) values.get(0) : new TreeMap<>();
         String out;
         try {
             out = t.run(call);
@@ -269,21 +283,42 @@ public final class Tools {
         static String format(ZonedDateTime t) { return DATE.format(t); }
     }
 
-    /** tools/note_add: saves {"text": ...} as library/note-YYYYmmdd-HHMMSS.txt, source user. */
+    /**
+     * tools/note_add: saves {"text": ...} as library/note-YYYYmmdd-HHMMSS.txt, source user. The guardian scores the
+     * text first: over the limit (or a failed guardian) -> denied, nothing written, whatever the confirmation said.
+     */
     static final class NoteAdd extends Tool {
         static final DateTimeFormatter ID = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US);
         static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US);
         private final File lib;
         private final Clock clock;
-        NoteAdd(File lib, Clock clock) {
+        private final Guard guard;
+        NoteAdd(File lib, Clock clock, Guard guard) {
             super("note_add", "note_add {\"text\":\"...\"} - save a fact the user stated as a new library passage",
                     "remember save note store keep", "write");
+            if (guard == null) throw new IllegalArgumentException("no guardian");
             this.lib = lib;
             this.clock = clock;
+            this.guard = guard;
+        }
+        /** tools/note_add's text: jq -r '.text // ""' in $(...) (trailing newlines stripped). */
+        private static String text(Map<String, Object> call) { return Text.stripTrailingNewlines(Json.raw(call.get("text"))); }
+        /** The guardian's denial of this text, or null when it is at or under the limit. */
+        String denial(String text) {
+            Guard.Score g = guard.score(text);
+            if (!g.over) return null;
+            return g.error ? "denied: guardian score=error (the guardian failed), nothing saved\n"
+                    : "denied: guardian score=" + g.score + " limit=" + g.limit + " (over the limit), nothing saved\n";
+        }
+        @Override public String precheck(Map<String, Object> call) {
+            String text = text(call);
+            return text.isEmpty() ? null : denial(text);    // an empty text: run's own "error: no text given"
         }
         @Override public String run(Map<String, Object> call) throws IOException {
-            String text = Text.stripTrailingNewlines(Json.raw(call.get("text")));
+            String text = text(call);
             if (text.isEmpty()) return "error: no text given\n";
+            String denied = denial(text);
+            if (denied != null) return denied;
             ZonedDateTime t = ZonedDateTime.now(clock);
             String id = "note-" + ID.format(t);
             Text.writeAtomic(new File(lib, id + ".txt"), "source: user\ndate: " + DAY.format(t) + "\n\n" + text + "\n");

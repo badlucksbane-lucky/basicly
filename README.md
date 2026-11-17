@@ -43,8 +43,8 @@ the less flattering ones, are in [docs/evaluation.md](docs/evaluation.md).
   the diagrams in an isolated process with size, time and memory limits.
 - Every answer is logged together with the passages it was given. `bin/stats` summarises the logs.
 - A guardian (shell version so far) scores notes, passages and replies against a weighted phrase list
-  (`guard/phrases.txt`, written for basicly) and keeps profanity, slurs, crude sexual content, insults and
-  threats out: over-limit notes aren't saved, over-limit passages aren't used, over-limit lines aren't
+  (`guard/phrases.txt`, written for basicly, plus e2guardian's lists for hacking, malware, weapons, drugs and fraud;
+  `guard/lists.txt` names them) and keeps profanity, slurs, crude sexual content, insults and threats out: over-limit notes aren't saved, over-limit passages aren't used, over-limit lines aren't
   spoken or shown, and flagged turns are marked in the log so they're never used for training. See
   [docs/architecture.md](docs/architecture.md#guardian).
 
@@ -201,7 +201,9 @@ The default stays Qwen2.5-1.5B. You can switch models with `--es model NAME`. Al
 | `bin/model` | Talks to llama-server; swap it for another runner |
 | `bin/stats` | Summarises the logs |
 | `bin/guard` | The guardian: scores text on stdin against the phrase list (rule in `lib/guard.awk`) |
-| `guard/phrases.txt` | The guardian's weighted phrase list |
+| `guard/lists.txt` | The guardian's list files, in order |
+| `guard/phrases.txt` | basicly's own weighted phrase list (MIT) |
+| `guard/e2guardian/` | e2guardian's phrase lists, converted (GPL-2.0, with `COPYING` and a README) |
 | `lib/channels.sh`, `lib/guard.awk` | Speech, text and graphics handlers; the guardian's scoring rule |
 | `prompts/prefix.txt` | The line format, rules and two examples (shared with the app) |
 | `grammar/lines.gbnf` | The output grammar (shared with the app) |
@@ -224,6 +226,10 @@ each under its own licence:
 - **Graphviz** 16.1.1 (EPL-2.0). The source is the upstream release tarball, fetched and sha256-checked
   at build time, with the four patches in `android/patches/graphviz/`. The APK contains it as
   `libbasicly-gv.so`.
+- **e2guardian's English phrase lists** (the e2guardian and DansGuardian authors, GPL-2.0). The guardian's
+  harm categories come from them. They are converted by `scripts/e2guardian-lists.py` (basicly's code, MIT)
+  from a pinned commit and kept apart in [`guard/e2guardian/`](guard/e2guardian/README.md), with their licence
+  (`COPYING`). basicly's code only reads them, and they are never merged into basicly's own MIT list.
 - **The model** isn't part of this repository or the APK; you download it yourself (see the quick starts). The default,
   Qwen2.5-1.5B-Instruct, is Apache-2.0. Qwen3-1.7B is Apache-2.0 too. Qwen2.5-3B-Instruct is under the
   Qwen Research licence, which allows **non-commercial use only**.

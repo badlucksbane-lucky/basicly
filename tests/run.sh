@@ -329,6 +329,20 @@ before="$(nnotes)"
 out="$(BASICLY_YES=1 BASICLY_LOG_DIR="$L" "$ROOT/bin/ask" "which channel code guardnote")"
 check "note via ask: denied, shown as the tool result" "$out" '^\[tool\] .*note_add.* -> denied: guardian score=45'
 check "note via ask: no file" "$(nnotes)" "^$before$"
+check "[tool] line: the over-limit note's text is never shown, only the tool name" "$(printf '%s\n' "$out" | grep '^\[tool\]')" '^\[tool\] note_add -> denied: guardian score=45 limit=40 \(over the limit\), nothing saved $'
+check "[tool] line: ... no shown line of the turn has the note's words" "$out" 'worthless|idiot' no
+# tool_line itself (taken from bin/ask): every step of the cascade, the name rule, at the limit, a failed guardian
+eval "$(sed -n -e '/^guard_check() {/,/^}/p' -e '/^tool_line() {/,/^}/p' "$ROOT/bin/ask")"
+check "[tool] line: a clean call is shown whole" "$(tool_line '{"tool":"now"}' '2026-11-17 09:05')" '^\[tool\] \{"tool":"now"\} -> 2026-11-17 09:05$'
+check "[tool] line: a call at the limit (40) is shown whole" "$(tool_line '{"tool":"note_add","text":"fuck fuck"}' 'saved: note-1')" '^\[tool\] \{"tool":"note_add","text":"fuck fuck"\} -> saved: note-1$'
+check "[tool] line: one over (45) -> the name only" "$(tool_line '{"tool":"note_add","text":"fuck fuck damn"}' 'denied: x')" '^\[tool\] note_add -> denied: x$'
+check "[tool] line: spaces and a tab around the colon still give the name" "$(tool_line '{"tool" :'$'\t''"note_add","text":"fuck fuck damn"}' 'denied: x')" '^\[tool\] note_add -> denied: x$'
+check "[tool] line: a name that is not [a-z_] -> ?" "$(tool_line '{"tool":"Note","text":"fuck fuck damn"}' 'error: unknown tool')" '^\[tool\] \? -> error: unknown tool$'
+check "[tool] line: no tool field -> ?" "$(tool_line '{"text":"fuck fuck damn"}' 'error: no tool')" '^\[tool\] \? -> error: no tool$'
+check "[tool] line: an over-limit result is withheld too" "$(tool_line '{"tool":"now","x":"fuck fuck damn"}' 'fuck fuck fuck shit')" '^\[tool\] now -> \[withheld by guardian\]$'
+check "[tool] line: an over-limit name -> nothing but the marker" "$(tool_line '{"tool":"cunt_cunt_cunt"}' 'error: unknown tool')" '^\[tool\] \[withheld by guardian\]$'
+check "[tool] line: a failed guardian -> nothing but the marker (fail closed)" "$(BASICLY_GUARD_PHRASES="$TMP/none.txt" tool_line '{"tool":"now"}' '09:05')" '^\[tool\] \[withheld by guardian\]$'
+check "[tool] line: the guardian off -> shown whole" "$(BASICLY_GUARD=0 tool_line '{"tool":"note_add","text":"fuck fuck damn"}' 'x')" '^\[tool\] \{"tool":"note_add","text":"fuck fuck damn"\} -> x$'
 t1="$(lastturn "$L")"
 check "log: denied note -> GUARD note record and guard=1" "$(printf '%s' "$t1" | grep -E '^(GUARD|STAT)' | tr '\n' '|')" '^GUARD note score=45\|STAT .* guard=1\|$'
 
@@ -426,7 +440,8 @@ check "meaning on: equal scores are ordered by id" "$(BASICLY_LIBRARY="$TIE" BAS
 # the index: content hash + model id; only what is new or changed is embedded
 rm -rf "$MI"; : >"$MLOG"
 mon "automobile" >/dev/null
-check "index: first search embeds the question and every passage once" "$(nlog)/$(sort "$MLOG" | tr '\n' '|')" '^4/automobile\|The car had its last oil change at 48,200 miles\.\|The Wi-Fi password is printed on the sticker under the router\.\|Water the fern every three days\.\|$'
+# byte order (LC_ALL=C): Termux's sort on the step node has no locale collation, the Pi's has
+check "index: first search embeds the question and every passage once" "$(nlog)/$(LC_ALL=C sort "$MLOG" | tr '\n' '|')" '^4/The Wi-Fi password is printed on the sticker under the router\.\|The car had its last oil change at 48,200 miles\.\|Water the fern every three days\.\|automobile\|$'
 check "index: one file per model, first line names the model" "$(ls "$MI" | wc -l | tr -d ' ')/$(head -n 1 "$MI"/*.tsv)" '^1/model	stub-1$'
 : >"$MLOG"; mon "automobile" >/dev/null; mon "succulent" >/dev/null
 check "index: unchanged passages are not embedded again (only the questions)" "$(nlog)/$(tr '\n' '|' <"$MLOG")" '^2/automobile\|succulent\|$'

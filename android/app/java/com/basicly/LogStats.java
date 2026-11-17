@@ -19,7 +19,7 @@ public final class LogStats {
         File[] files = logDir.listFiles((d, n) -> n.endsWith(".log") && !n.startsWith("."));
         if (files == null || files.length == 0) return "no logs yet in " + logDir.getPath() + "\n";
         Arrays.sort(files, (a, b) -> a.getName().compareTo(b.getName()));
-        int asked = 0, declined = 0, answered = 0, ok = 0, gfxbad = 0, empty = 0, nfirst = 0;
+        int asked = 0, declined = 0, flagged = 0, answered = 0, ok = 0, gfxbad = 0, empty = 0, nfirst = 0;
         double secs = 0, first = 0;
         Map<String, String> v = new HashMap<>();       // awk's v[] is never cleared between lines
         for (File f : files) {
@@ -27,6 +27,7 @@ public final class LogStats {
             try { text = Text.read(f); } catch (IOException e) { continue; }
             for (String line : Text.awkLines(text)) {
                 if (line.startsWith("== ")) asked++;
+                if (line.startsWith("STAT ") && FLAGGED.matcher(line).find()) flagged++;
                 if (line.startsWith("STAT declined=1")) declined++;
                 if (!line.startsWith("STAT lines=")) continue;
                 String[] fields = line.trim().split("[ \\t]+");
@@ -45,6 +46,7 @@ public final class LogStats {
         StringBuilder b = new StringBuilder();
         b.append(String.format(Locale.ROOT, "questions asked:        %d\n", asked));
         b.append(String.format(Locale.ROOT, "declined (no match):    %d\n", declined));
+        b.append(String.format(Locale.ROOT, "flagged by guardian:    %d\n", flagged));
         b.append(String.format(Locale.ROOT, "answered by the model:  %d\n", answered));
         if (answered > 0) {
             b.append(String.format(Locale.ROOT, "followed line format:   %d of %d (%s%%)\n", ok, answered, fixed(100.0 * ok / answered, 0)));
@@ -55,6 +57,9 @@ public final class LogStats {
         if (empty > 0) b.append(String.format(Locale.ROOT, "no reply from model:    %d\n", empty));
         return b.toString();
     }
+
+    /** bin/stats: / guard=1( |$)/ on a STAT line (a turn the guardian flagged). */
+    private static final Pattern FLAGGED = Pattern.compile(" guard=1( |$)");
 
     private static final Pattern NUM = Pattern.compile("^[ \\t\\n]*([-+]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][-+]?[0-9]+)?)");
 

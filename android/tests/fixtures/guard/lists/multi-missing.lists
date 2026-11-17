@@ -1,0 +1,3 @@
+# the second file is missing: fails closed
+fx.txt
+does-not-exist.txt

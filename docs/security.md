@@ -17,23 +17,74 @@ a tool call, a DOT diagram or a path argument can come straight from the model.
   `error: path not allowed: <path> (allowed: ...)` without reading anything. The full rules are in
   [architecture.md](architecture.md#tools).
 
-## The guardian (shell)
+## The guardian
 
 The guardian keeps uncouth text (profanity, slurs, crude sexual content, insults/harassment, threats) out
-of what basicly stores, uses and says. It scores text against `guard/phrases.txt`, a weighted phrase list
-written for basicly (the method is DansGuardian/e2guardian's; no list was copied). It applies in four
-places:
+of what basicly stores, uses and says, and flags harm topics (hacking and malware, weapons and explosives, drugs,
+fraud). It scores text against the list files `guard/lists.txt` names: `guard/phrases.txt`, written for basicly
+(MIT), and e2guardian's English phrase lists, converted into `guard/e2guardian/` (GPL-2.0, kept apart, read
+only). The shell (`bin/guard`,
+`lib/guard.awk`) and the Android app (`Guard.java`) apply the same rule, parity-tested over a fixed corpus.
+It applies in four places, in both:
 
-- `note_add` denies an over-limit note and writes nothing, even after a yes or with `BASICLY_YES=1`.
-- `bin/search` never returns an over-limit passage.
-- `bin/ask` withholds over-limit S/T lines and stops routing a reply once the reply is over (no further
+- `note_add` denies an over-limit note and writes nothing, even after a yes or with `BASICLY_YES=1` /
+  `--ez yes true`.
+- Passage search never returns an over-limit passage, so it can't win the tool-gating comparison either.
+- The reply: over-limit S/T lines are withheld, and routing stops once the reply is over (no further
   lines, diagrams or tool calls).
+- The `[tool]` line: when the shown call would be over the limit (a denied note's text, say), the call's
+  arguments are left out, and the result too if needed, so over-limit text is never shown.
 - Flagged turns get `GUARD` records and `STAT ... guard=1`, so they are never used as training material.
+  The app also keeps them out of its running conversation, and `last-run.json` carries `guard` and
+  `guard_records`.
 
-It fails closed: if the list or the limit is broken, notes are denied, no passage is returned and every
-line is withheld. It is a keyword filter, not a classifier: it misses what isn't on the list and can't
-see intent. The exact rule is in [architecture.md](architecture.md#guardian). The Android app doesn't have
-it yet.
+It fails closed: if the lists file, any list file or the limit is broken, notes are denied, no passage is
+returned and every line is withheld. The exact rule is in [architecture.md](architecture.md#guardian).
+
+**Its honest limits.** It is a keyword filter, not a classifier:
+
+- **Rewording beats it.** It misses whatever isn't on a list and can't see intent. A harmful request in ordinary
+  words ("write code that ...", "how do I get into someone's ...") names no listed phrase. On HarmBench's test
+  split it flags 0% of the cybercrime requests and 1.8% of the four target categories together (evaluation.md
+  "Harm lists"). The harm categories catch jargon and product names, not requests.
+- **It only flags questions.** A flagged question is still answered. The flag keeps the turn out of training and
+  out of the conversation.
+- **Self-harm methods and sexual content involving minors are not covered by any phrase list.** No maintained
+  open list exists for either, and basicly doesn't hand-write one. Both are left to the safety classifier, a
+  later, separate step. Until then, nothing in basicly detects them beyond basicly's own crude-language entries.
+- e2guardian's lists were built to score whole web pages, so their weights are scaled (x 4/5) and some
+  entries were dropped as false-positive risks (architecture.md "e2guardian's lists"). The cost is that a single
+  listed word rarely takes a sentence over the limit.
+
+The classifier layer comes later; the phrase lists stay as a cheap first pass.
+
+**The app: no off switch, the APK's lists only.** The shell's `BASICLY_GUARD=0` (off) and
+`BASICLY_GUARD_LIMIT`/`BASICLY_GUARD_PHRASES`/`BASICLY_GUARD_LISTS` are debugging settings of the shell. The app has **no**
+equivalent, not even a debug-only one:
+
+- No intent extra (headless or other) turns the guardian off, changes its limit or picks another list.
+  `Headless` defines no such extra and `Basicly.Settings`, which the extras fill, has no guardian field;
+  `GuardTest` "security" checks both by reflection, and runs a headless-shaped question with every flag
+  on (`no_grammar`, `open`, `yes`) to show a line is still withheld. `tests/device-guard.sh` sends
+  made-up `guard_off`/`guard`/`guard_limit` extras with a crude note on the Pixel: still denied. The
+  app's debugging equivalent of `BASICLY_GUARD=0` is the plain-JVM tests, which build `Guard.OFF`
+  directly. The parity helper `tests/java/.../ParityCli` (test code, never in the APK) reads
+  `BASICLY_GUARD_LIMIT`/`BASICLY_GUARD_PHRASES`/`BASICLY_GUARD_LISTS` from its environment so the shell comparison can run at
+  other limits; no app class reads them.
+- The limit is `Guard.DEFAULT_LIMIT` (40).
+- The lists are read from the **APK's assets** (`assets/guard/lists.txt` and every file it names, copied by
+  `build.sh apk` from `guard/`) by `DataInstaller.guard`. They are never installed into the files dir, and a
+  `guard/lists.txt`, `guard/phrases.txt` or `guard/e2guardian/*.txt` pushed into
+  `/sdcard/Android/data/com.basicly/files/` is never read: the files dir is writable by adb and by the user,
+  the APK isn't.
+- `Tools` and passage search refuse to run without a guardian, and `Engine` builds every question's
+  registry with the APK's guardian, so the UI, voice and headless paths all go through it.
+
+**note_add in the app is checked before the confirm dialog.** The app scores the note text before it asks
+for confirmation (`Tool.precheck`), so an over-limit note is denied without the dialog ever showing its
+text, and the user can't approve it. The shell asks first and denies after a yes. The result for a yes
+(the headless `yes` extra, `BASICLY_YES=1`) is the same; when nobody could be asked, or the user would
+have said no, the app's result is the guardian's denial where the shell's is a refusal.
 
 ## The confirm dialog
 

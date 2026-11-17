@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
 public final class CoreTest {
     private static int passed, failed;
     private static File root, work;
+    /** The real guardian: basicly's guard/phrases.txt at the default limit (the APK packages the same file). */
+    static Guard G;
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-04T09:05:03Z"), ZoneId.of("UTC"));
 
     private static void check(String name, boolean ok) {
@@ -74,7 +76,7 @@ public final class CoreTest {
             lib = freshLibrary(name + "-lib");
             log = new File(work, name + "-log"); rm(log);
             out = new File(work, name + "-out"); rm(out);
-            tools = Tools.standard(lib, CLOCK);
+            tools = Tools.standard(lib, CLOCK, null, G);
         }
         Basicly with(Model m, Tools.Confirm c) throws IOException {
             return new Basicly(lib, log, tools, prefix(), m, said::add, new Graphics.DotFileSink(out, CLOCK), c, CLOCK);
@@ -86,6 +88,7 @@ public final class CoreTest {
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.GERMANY);    // decimal comma locale: output must not change
         root = new File(args[0]);
+        G = Guard.load(new File(root, Guard.PHRASES), Guard.DEFAULT_LIMIT);
         work = new File(args[1]);
         work.mkdirs();
 
@@ -110,10 +113,10 @@ public final class CoreTest {
         Basicly.Settings s = new Basicly.Settings();
         Tools tools = g.tools;
 
-        List<Search.Hit> h = Search.library(g.lib, "which channel code is used for speech", null, 3);
+        List<Search.Hit> h = Search.library(g.lib, "which channel code is used for speech", null, 3, G, null);
         check("shell: search finds the right passage first", !h.isEmpty() && h.get(0).id.equals("line-format"));
         check("shell: search skips passages written by the model",
-                !Search.ids(Search.library(g.lib, "zebras telephone invented", null, 3)).contains("model-guess"));
+                !Search.ids(Search.library(g.lib, "zebras telephone invented", null, 3, G, null)).contains("model-guess"));
         check("shell: tool search matches the clock tool",
                 Search.ids(Search.tools(tools.all(), "what time is it today", 1, 3)).contains("now"));
 
@@ -162,7 +165,7 @@ public final class CoreTest {
         String saved = tools.call("{\"tool\":\"note_add\",\"text\":\"The gate code is 4417.\"}", Tools.ALLOW);
         check("shell: changing tool runs after a yes", saved.startsWith("saved as note-"));
         check("shell: saved note is found by search",
-                Search.ids(Search.library(g.lib, "gate code", null, 3)).contains("note-20261104-090503"));
+                Search.ids(Search.library(g.lib, "gate code", null, 3, G, null)).contains("note-20261104-090503"));
         eq("shell: bad tool name is rejected", "error: bad tool call\n", tools.call("{\"tool\":\"../bin/ask\"}", null));
     }
 
@@ -194,13 +197,13 @@ public final class CoreTest {
                 + "S Checking your storage.\nX {\"tool\":\"disk_usage\",\"path\":\"/\"}\nR error: not available yet \n"
                 + "S Your storage check is done.\nT sources: disk_usage\nG digraph {\nG   phone -> media\nG   phone -> apps\nG }\n";
         check("log: bin/ask's format, line for line", log.startsWith(want));
-        check("log: STAT line", Pattern.compile("\nSTAT lines=8 bad=0 rounds=2 secs=\\d+ first=\\d+ gfx_bad=0\n$").matcher(log).find());
+        check("log: STAT line", Pattern.compile("\nSTAT lines=8 bad=0 rounds=2 secs=\\d+ first=\\d+ gfx_bad=0 guard=0\n$").matcher(log).find());
         check("log file named YYYYMMDD.log", r.logFile.endsWith("20261104.log"));
 
         // decline log, P line with ids
         Rig gd = new Rig("decline");
         gd.with(gd.never, null).ask("lattice chromodynamics renormalization", s, null);
-        eq("log: decline", "== 2026-11-04T09:05:03\nQ lattice chromodynamics renormalization\nP \nS That is outside my library.\nSTAT declined=1\n", gd.logText());
+        eq("log: decline", "== 2026-11-04T09:05:03\nQ lattice chromodynamics renormalization\nP \nS That is outside my library.\nSTAT declined=1 guard=0\n", gd.logText());
         Rig gp = new Rig("plog");
         gp.with(new MockModel(), null).ask(q, s, null);
         check("log: P lists the passage ids, space separated", gp.logText().contains("\nP line-format\n"));
@@ -293,7 +296,7 @@ public final class CoreTest {
         check("model failure: STAT still logged", gf.logText().contains("STAT lines=1 bad=0 rounds=1"));
         Basicly.Result silent = run("");
         eq("no reply: notice", Basicly.NO_REPLY, silent.lines.get(0).text);
-        check("no reply: STAT lines=0 first=-", lastRig.logText().contains("STAT lines=0 bad=0 rounds=1 secs=0 first=- gfx_bad=0\n"));
+        check("no reply: STAT lines=0 first=-", lastRig.logText().contains("STAT lines=0 bad=0 rounds=1 secs=0 first=- gfx_bad=0 guard=0\n"));
 
         // note_add end to end through ask(): refused by default, runs with the yes hook, then found
         Rig gn = new Rig("note");
@@ -306,7 +309,7 @@ public final class CoreTest {
         Basicly.Result ny = gn.with(new MockModel(x, "S Saved.\n"), Headless.confirmFor(true)).ask("remember the bike lock code is 9921", s, null);
         eq("note_add via ask: runs with the yes hook", "saved as note-20261104-090503 ", ny.toolCalls.get(0).result);
         check("note_add via ask: then found by search",
-                Search.ids(Search.library(gn.lib, "bike lock code", null, 3)).contains("note-20261104-090503"));
+                Search.ids(Search.library(gn.lib, "bike lock code", null, 3, G, null)).contains("note-20261104-090503"));
         Basicly.Result nn = gn.with(new MockModel(x.replace("9921", "1"), "S no\n"), Headless.confirmFor(false)).ask("remember x", s, null);
         check("note_add via ask: confirmFor(false) refuses", nn.toolCalls.get(0).result.startsWith("refused: note_add"));
         Basicly.Result nd = gn.with(new MockModel(x, "S no\n"), (n, js) -> Tools.Decision.DENY).ask("remember x", s, null);
@@ -351,19 +354,19 @@ public final class CoreTest {
         w(lib, "h.txt", "");
         w(lib, "i.txt", "source: user\n\ngates codes\n");
         new File(lib, "dir.txt").mkdirs();
-        List<Search.Hit> h = Search.library(lib, "gate code blue", null, 10);
+        List<Search.Hit> h = Search.library(lib, "gate code blue", null, 10, G, null);
         eq("library: score desc, id asc; header not searched; model, dotfile, .md, empty, all-header skipped",
                 "[3\ta, 3\td]", h.toString());
-        eq("library: header words not searched", List.of(), Search.library(lib, "zebra", null, 10));
-        eq("library: top N", 1, Search.library(lib, "gate code blue", null, 1).size());
-        eq("library: top 0", 0, Search.library(lib, "gate code blue", null, 0).size());
-        eq("library: min override", "[3\ta, 3\td, 1\tb]", Search.library(lib, "gate code blue", 1, 10).toString());
-        eq("library: two terms -> min 1", "[2\ta, 2\td, 1\tb]", Search.library(lib, "gate code", null, 10).toString());
-        eq("library: whole words only", List.of(), Search.library(lib, "gat", null, 10));
-        eq("library: missing dir", List.of(), Search.library(new File(work, "nope"), "gate", null, 3));
-        eq("tools: words line searched", List.of("disk_usage"), Search.ids(Search.tools(Tools.standard(lib, CLOCK).all(), "storage", 1, 3)));
+        eq("library: header words not searched", List.of(), Search.library(lib, "zebra", null, 10, G, null));
+        eq("library: top N", 1, Search.library(lib, "gate code blue", null, 1, G, null).size());
+        eq("library: top 0", 0, Search.library(lib, "gate code blue", null, 0, G, null).size());
+        eq("library: min override", "[3\ta, 3\td, 1\tb]", Search.library(lib, "gate code blue", 1, 10, G, null).toString());
+        eq("library: two terms -> min 1", "[2\ta, 2\td, 1\tb]", Search.library(lib, "gate code", null, 10, G, null).toString());
+        eq("library: whole words only", List.of(), Search.library(lib, "gat", null, 10, G, null));
+        eq("library: missing dir", List.of(), Search.library(new File(work, "nope"), "gate", null, 3, G, null));
+        eq("tools: words line searched", List.of("disk_usage"), Search.ids(Search.tools(Tools.standard(lib, CLOCK, null, G).all(), "storage", 1, 3)));
         eq("tools: the 'desc' header word matches every tool, as in the shell",
-                List.of("battery", "disk_usage", "note_add"), Search.ids(Search.tools(Tools.standard(lib, CLOCK).all(), "desc", 1, 3)));
+                List.of("battery", "disk_usage", "note_add"), Search.ids(Search.tools(Tools.standard(lib, CLOCK, null, G).all(), "desc", 1, 3)));
     }
 
     private static void w(File dir, String name, String text) throws IOException { Text.writeAtomic(new File(dir, name), text); }
@@ -371,7 +374,7 @@ public final class CoreTest {
     // ---- tools ----
     private static void toolUnits() throws Exception {
         // the registry vs the shell tools' header lines
-        Tools std = Tools.standard(new File(work, "tools-lib"), CLOCK);
+        Tools std = Tools.standard(new File(work, "tools-lib"), CLOCK, null, G);
         File[] shell = new File(root, "tools").listFiles();
         List<String> names = new ArrayList<>();
         for (File f : shell) {
@@ -431,7 +434,7 @@ public final class CoreTest {
         eq("note_add: a number is written as jq -r prints it", "source: user\ndate: 2026-11-04\n\n42\n",
                 Text.read(new File(tl, "note-20261104-090503.txt")));
 
-        Tools custom = new Tools().add(new Tools.Tool("big", "big {}", "big", "read") {
+        Tools custom = new Tools(G).add(new Tools.Tool("big", "big {}", "big", "read") {
             @Override public String run(Map<String, Object> c) { return "x".repeat(5000); }
         }).add(new Tools.Tool("boom", "boom {}", "boom", "read") {
             @Override public String run(Map<String, Object> c) throws Exception { throw new IOException("kaput"); }
@@ -491,7 +494,7 @@ public final class CoreTest {
         b.append("== t\nSTAT lines=0 bad=0 rounds=1 secs=0 first=- gfx_bad=0\n== t\nSTAT declined=1\n");
         w(s, "20261101.log", b.toString());
         eq("stats: C rounding (12.5 -> 12), no first-line average when all '-'",
-                "questions asked:        10\ndeclined (no match):    1\nanswered by the model:  8\nfollowed line format:   1 of 8 (12%)\n"
+                "questions asked:        10\ndeclined (no match):    1\nflagged by guardian:    0\nanswered by the model:  8\nfollowed line format:   1 of 8 (12%)\n"
                         + "bad graphics:           0\naverage seconds:        2.5\nno reply from model:    1\n", LogStats.summarise(s));
         eq("awk number: prefix", 12.0, LogStats.num("12abc"));
         eq("awk number: none", 0.0, LogStats.num("abc"));

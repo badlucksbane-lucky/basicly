@@ -22,6 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class M3Test {
     private static int passed, failed;
     private static File root, work;
+    /** The real guardian: basicly's guard/phrases.txt at the default limit (the APK packages the same file). */
+    static Guard G;
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-04T09:05:03Z"), ZoneId.of("UTC"));
 
     private static void check(String name, boolean ok) {
@@ -35,6 +37,7 @@ public final class M3Test {
 
     public static void main(String[] args) throws Exception {
         root = new File(args[0]);
+        G = Guard.load(new File(root, Guard.PHRASES), Guard.DEFAULT_LIMIT);
         work = new File(args[1]);
         work.mkdirs();
         deviceTools();
@@ -62,9 +65,9 @@ public final class M3Test {
     // ---- battery and disk_usage ----
     private static void deviceTools() throws Exception {
         FakeDevice dev = new FakeDevice();
-        Tools t = Tools.standard(new File(work, "dev-lib"), CLOCK, dev);
+        Tools t = Tools.standard(new File(work, "dev-lib"), CLOCK, dev, G);
         // the registry with a device is still the shell tools' headers (CoreTest checks the no-device one)
-        Tools plain = Tools.standard(new File(work, "dev-lib"), CLOCK);
+        Tools plain = Tools.standard(new File(work, "dev-lib"), CLOCK, null, G);
         for (Tools.Tool x : plain.all()) {
             Tools.Tool y = t.get(x.name);
             check("device registry has " + x.name + " with the same desc/words/mode", y != null && y.desc.equals(x.desc) && y.words.equals(x.words) && y.mode.equals(x.mode));
@@ -159,13 +162,13 @@ public final class M3Test {
 
         // through the real entrypoint: Basicly.ask feeds the device's real value back as the R line
         MockModel m = new MockModel("S One moment.\nX {\"tool\":\"battery\"}\n", "S The battery is at 72 percent.\n");
-        Basicly b = basicly("dev-ask", m, Tools.standard(new File(work, "dev-ask-lib"), CLOCK, dev), null);
+        Basicly b = basicly("dev-ask", m, Tools.standard(new File(work, "dev-ask-lib"), CLOCK, dev, G), null);
         Basicly.Result r = b.ask("how much battery is left", new Basicly.Settings(), null);
         eq("ask: battery's real result fed back", "R {\"percentage\":72,\"status\":\"NOT_CHARGING\",\"temperature\":29.3,\"plugged\":\"USB\"} ",
                 m.calls.get(1).get(m.calls.get(1).size() - 1).content);
         eq("ask: tool call recorded with the real result", "{\"percentage\":72,\"status\":\"NOT_CHARGING\",\"temperature\":29.3,\"plugged\":\"USB\"} ", r.toolCalls.get(0).result);
         MockModel md = new MockModel("S One moment.\nX {\"tool\":\"disk_usage\",\"path\":\"~\"}\n", "S It is 49 percent full.\n");
-        Basicly.Result rd = basicly("dev-ask-disk", md, Tools.standard(new File(work, "dev-ask-lib"), CLOCK, dev), null)
+        Basicly.Result rd = basicly("dev-ask-disk", md, Tools.standard(new File(work, "dev-ask-lib"), CLOCK, dev, G), null)
                 .ask("how full is my storage", new Basicly.Settings(), null);
         eq("ask: disk_usage's real line fed back", "R /storage/emulated/0: size 110G, used 53G, avail 57G, use 49% ", md.calls.get(1).get(md.calls.get(1).size() - 1).content);
         check("ask: disk_usage answered in round 2", rd.rounds == 2 && rd.lines.get(rd.lines.size() - 1).text.equals("It is 49 percent full."));
@@ -193,7 +196,7 @@ public final class M3Test {
         eq("after tool: a base without call/line rules -> unchanged", "root ::= \"S \" [a-z]+\n", ToolGrammar.afterTool("root ::= \"S \" [a-z]+\n"));
         Basicly.Settings sg = new Basicly.Settings(); sg.toolGrammar = false;
         MockModel ms = new MockModel("S One moment.\nX {\"tool\":\"disk_usage\",\"path\":\"~\"}\n", "S It is 49 percent full.\nS More.\n");
-        basicly("dev-ask-static", ms, Tools.standard(new File(work, "dev-ask-lib"), CLOCK, dev), null).ask("how full is my storage", sg, null);
+        basicly("dev-ask-static", ms, Tools.standard(new File(work, "dev-ask-lib"), CLOCK, dev, G), null).ask("how full is my storage", sg, null);
         eq("after tool: static_grammar -> round 2 gets the file unchanged", base, ToolGrammar.forOptions(base, ms.options.get(1)));
     }
 
@@ -225,7 +228,7 @@ public final class M3Test {
         check("own: null", !Search.ownState(null));
         check("own: punctuation only", !Search.ownState("?!"));
 
-        List<Tools.Tool> std = Tools.standard(new File(work, "own-lib"), CLOCK).all();
+        List<Tools.Tool> std = Tools.standard(new File(work, "own-lib"), CLOCK, null, G).all();
         // the gate's question: battery 2 of 4 (not two thirds) but it is about the phone: forced
         eq("rule: the gate's question forces battery", List.of("battery"), forced(std, "is my phone charging right now"));
         eq("rule: ... and offers all three", List.of("battery", "disk_usage", "now"), Search.ids(Search.tools(std, "is my phone charging right now", 1, 3)));
@@ -261,7 +264,7 @@ public final class M3Test {
 
         // through Basicly.ask: forced round 1, the result recorded
         MockModel m = new MockModel("S One moment.\nX {\"tool\":\"battery\"}\n", "S The phone is not charging.\n");
-        Basicly.Result r = basicly("own-ask", m, Tools.standard(new File(work, "own-ask-lib"), CLOCK, new FakeDevice()), null)
+        Basicly.Result r = basicly("own-ask", m, Tools.standard(new File(work, "own-ask-lib"), CLOCK, new FakeDevice(), G), null)
                 .ask("is my phone charging right now", new Basicly.Settings(), null);
         check("ask: own state recorded", r.ownState);
         eq("ask: battery forced", List.of("battery"), r.toolsFirst);
@@ -352,7 +355,7 @@ public final class M3Test {
         List<String> spoken = new ArrayList<>();
         File lib = fresh("cancel-lib");
         File log = new File(work, "cancel-log"); rm(log);
-        Basicly b = new Basicly(lib, log, Tools.standard(lib, CLOCK), prefix(), m, spoken::add,
+        Basicly b = new Basicly(lib, log, Tools.standard(lib, CLOCK, null, G), prefix(), m, spoken::add,
                 new Graphics.DotFileSink(new File(work, "cancel-out"), CLOCK), null, CLOCK);
         Conversation conv = new Conversation();
         List<String> events = new ArrayList<>();
@@ -367,7 +370,7 @@ public final class M3Test {
         check("cancel: no 'no reply' notice on a cancel", r.lines.size() == 1);
         check("cancel: not added to the conversation", conv.size() == 0);
         String logText = Text.read(new File(log, "20261104.log"));
-        check("cancel: the STAT line says cancelled=1", logText.contains("STAT lines=0 bad=0 rounds=1 secs=") && logText.contains(" gfx_bad=0 cancelled=1\n"));
+        check("cancel: the STAT line says cancelled=1", logText.contains("STAT lines=0 bad=0 rounds=1 secs=") && logText.contains(" gfx_bad=0 guard=0 cancelled=1\n"));
         // the next question on the same pipeline and model works, with a clean conversation
         flag.set(false);
         m.cancelAtToken = -1;
@@ -377,12 +380,12 @@ public final class M3Test {
         eq("cancel: the next question is the same prompt as the first (KV prefix reusable)", m.calls.get(0).toString(), m.calls.get(1).toString());
         check("cancel: and it is kept in the conversation", conv.size() == 1);
         String logText2 = Text.read(new File(log, "20261104.log"));
-        check("cancel: the next STAT line has no cancelled", logText2.trim().endsWith("gfx_bad=0"));
+        check("cancel: the next STAT line has no cancelled", logText2.trim().endsWith("gfx_bad=0 guard=0"));
 
         // a pending tool round is abandoned: cancel arrives with the X line
         AtomicBoolean f2 = new AtomicBoolean();
         AtomicInteger toolRuns = new AtomicInteger();
-        Tools tools = new Tools().add(new Tools.Tool("now", "now {} - the current date and time", "time date today clock day week month year hour now", "read") {
+        Tools tools = new Tools(G).add(new Tools.Tool("now", "now {} - the current date and time", "time date today clock day week month year hour now", "read") {
             @Override public String run(java.util.Map<String, Object> call) { toolRuns.incrementAndGet(); return "Wed Nov  4 09:05:03 UTC 2026\n"; }
         });
         TokenModel mx = new TokenModel("S One moment.\nX {\"tool\":\"now\"}\n", "S It is 09:05.\n");
@@ -396,7 +399,7 @@ public final class M3Test {
         check("cancel at the X line: no second round", rx.rounds == 1 && mx.calls.size() == 1 && rx.cancelled);
         // cancel between rounds (after the tool ran): no next round
         AtomicBoolean f3 = new AtomicBoolean();
-        Tools tools3 = new Tools().add(new Tools.Tool("now", "now {} - the current date and time", "time date today clock day week month year hour now", "read") {
+        Tools tools3 = new Tools(G).add(new Tools.Tool("now", "now {} - the current date and time", "time date today clock day week month year hour now", "read") {
             @Override public String run(java.util.Map<String, Object> call) { f3.set(true); return "Wed Nov  4 09:05:03 UTC 2026\n"; }
         });
         TokenModel m3 = new TokenModel("S One moment.\nX {\"tool\":\"now\"}\n", "S It is 09:05.\n");
@@ -405,15 +408,15 @@ public final class M3Test {
         check("cancel during the tool: the call is recorded, no next round", r3.cancelled && r3.toolCalls.size() == 1 && r3.rounds == 1 && m3.calls.size() == 1);
         // cancelled before it started (queued behind another question)
         TokenModel m4 = new TokenModel("S x\n");
-        Basicly.Result r4 = new Basicly(fresh("cancel-4-lib"), new File(work, "cancel-4-log"), Tools.standard(fresh("cancel-4-lib"), CLOCK), prefix(), m4, null,
+        Basicly.Result r4 = new Basicly(fresh("cancel-4-lib"), new File(work, "cancel-4-log"), Tools.standard(fresh("cancel-4-lib"), CLOCK, null, G), prefix(), m4, null,
                 new Graphics.DotFileSink(new File(work, "cancel-4-out"), CLOCK), null, CLOCK).ask("which channel code is used for speech", new Basicly.Settings(), null, null, () -> true);
         check("cancel before the first round: the model is never run", r4.cancelled && m4.calls.isEmpty() && r4.rounds == 0);
         // the decline path is not affected by a cancel flag (nothing to stop)
-        Basicly.Result r5 = new Basicly(fresh("cancel-5-lib"), new File(work, "cancel-5-log"), Tools.standard(fresh("cancel-5-lib"), CLOCK), prefix(), new MockModel.Never(), null,
+        Basicly.Result r5 = new Basicly(fresh("cancel-5-lib"), new File(work, "cancel-5-log"), Tools.standard(fresh("cancel-5-lib"), CLOCK, null, G), prefix(), new MockModel.Never(), null,
                 new Graphics.DotFileSink(new File(work, "cancel-5-out"), CLOCK), null, CLOCK).ask("lattice chromodynamics renormalization", new Basicly.Settings(), null, null, () -> true);
         check("cancel: a declined question is still declined", r5.declined && !r5.cancelled);
         // the old 4-argument ask never cancels
-        Basicly.Result r6 = new Basicly(fresh("cancel-6-lib"), new File(work, "cancel-6-log"), Tools.standard(fresh("cancel-6-lib"), CLOCK), prefix(), new TokenModel("S x\n"), null,
+        Basicly.Result r6 = new Basicly(fresh("cancel-6-lib"), new File(work, "cancel-6-log"), Tools.standard(fresh("cancel-6-lib"), CLOCK, null, G), prefix(), new TokenModel("S x\n"), null,
                 new Graphics.DotFileSink(new File(work, "cancel-6-out"), CLOCK), null, CLOCK).ask("which channel code is used for speech", new Basicly.Settings(), null, null);
         check("cancel: ask without a Cancel runs to the end", !r6.cancelled && r6.lines.get(0).text.equals("x"));
     }
@@ -488,25 +491,25 @@ public final class M3Test {
         String x = "S One moment.\nX {\"tool\":\"note_add\",\"text\":\"The spare key is under the blue flowerpot\"}\n";
         FakeAsker a1 = new FakeAsker(true, 20, true, false);
         File lib1 = fresh("dlg-allow-lib");
-        Basicly.Result ra = basicly("dlg-allow", new MockModel(x, "S Saved.\n"), Tools.standard(lib1, CLOCK), new Confirmation(a1, 5000, null), lib1).ask(q, new Basicly.Settings(), null);
+        Basicly.Result ra = basicly("dlg-allow", new MockModel(x, "S Saved.\n"), Tools.standard(lib1, CLOCK, null, G), new Confirmation(a1, 5000, null), lib1).ask(q, new Basicly.Settings(), null);
         check("ask + dialog Allow: saved", ra.toolCalls.size() == 1 && ra.toolCalls.get(0).result.startsWith("saved as note-"));
         check("ask + dialog Allow: the dialog showed the model's exact call", a1.shown.equals(List.of("note_add {\"tool\":\"note_add\",\"text\":\"The spare key is under the blue flowerpot\"}")));
         check("ask + dialog Allow: recorded", ra.confirms.size() == 1 && ra.confirms.get(0).decision == Tools.Decision.ALLOW && ra.confirms.get(0).tool.equals("note_add"));
         check("ask + dialog Allow: the note is in the library", new File(lib1, "note-20261104-090503.txt").isFile());
         File lib2 = fresh("dlg-deny-lib");
-        Basicly.Result rdn = basicly("dlg-deny", new MockModel(x, "S Not saved.\n"), Tools.standard(lib2, CLOCK), new Confirmation(new FakeAsker(false, 20, true, false), 5000, null), lib2).ask(q, new Basicly.Settings(), null);
+        Basicly.Result rdn = basicly("dlg-deny", new MockModel(x, "S Not saved.\n"), Tools.standard(lib2, CLOCK, null, G), new Confirmation(new FakeAsker(false, 20, true, false), 5000, null), lib2).ask(q, new Basicly.Settings(), null);
         eq("ask + dialog Deny: refused by user", "refused by user ", rdn.toolCalls.get(0).result);
         check("ask + dialog Deny: nothing saved", !new File(lib2, "note-20261104-090503.txt").exists());
         check("ask + dialog Deny: the run goes on to answer", rdn.rounds == 2 && !rdn.cancelled);
         File lib3 = fresh("dlg-timeout-lib");
-        Basicly.Result rto = basicly("dlg-timeout", new MockModel(x, "S Not saved.\n"), Tools.standard(lib3, CLOCK), new Confirmation(new FakeAsker(null, 0, true, false), 200, null), lib3).ask(q, new Basicly.Settings(), null);
+        Basicly.Result rto = basicly("dlg-timeout", new MockModel(x, "S Not saved.\n"), Tools.standard(lib3, CLOCK, null, G), new Confirmation(new FakeAsker(null, 0, true, false), 200, null), lib3).ask(q, new Basicly.Settings(), null);
         eq("ask + dialog timeout: refused by user", "refused by user ", rto.toolCalls.get(0).result);
         // cancel while the dialog is up: DENY, then the run stops (no round 2)
         AtomicBoolean cf = new AtomicBoolean();
         File lib4 = fresh("dlg-cancel-lib");
         MockModel mc = new MockModel(x, "S Not saved.\n");
         new Thread(() -> { try { Thread.sleep(150); } catch (InterruptedException ignored) {} cf.set(true); }).start();
-        Basicly.Result rcn = basicly("dlg-cancel", mc, Tools.standard(lib4, CLOCK), new Confirmation(new FakeAsker(null, 0, true, false), 60_000, cf::get), lib4)
+        Basicly.Result rcn = basicly("dlg-cancel", mc, Tools.standard(lib4, CLOCK, null, G), new Confirmation(new FakeAsker(null, 0, true, false), 60_000, cf::get), lib4)
                 .ask(q, new Basicly.Settings(), null, null, cf::get);
         check("ask + cancel during the dialog: refused, cancelled, no next round", rcn.cancelled && rcn.toolCalls.get(0).result.equals("refused by user ") && mc.calls.size() == 1 && rcn.rounds == 1);
         check("ask + cancel during the dialog: recorded as DENY", rcn.confirms.size() == 1 && rcn.confirms.get(0).decision == Tools.Decision.DENY);
@@ -559,7 +562,7 @@ public final class M3Test {
         TokenModel m = new TokenModel("S The S code marks a spoken sentence.\n");
         m.cancelAtToken = 5;
         m.cancelAction = () -> flag.set(true);
-        Basicly.Result r = new Basicly(fresh("rep-lib"), new File(work, "rep-log"), Tools.standard(fresh("rep-lib"), CLOCK), prefix(), m, null,
+        Basicly.Result r = new Basicly(fresh("rep-lib"), new File(work, "rep-log"), Tools.standard(fresh("rep-lib"), CLOCK, null, G), prefix(), m, null,
                 new Graphics.DotFileSink(new File(work, "rep-out"), CLOCK), null, CLOCK).ask("which channel code is used for speech", new Basicly.Settings(), null, null, flag::get);
         RunReport rep = new RunReport();
         rep.source = "voice";
@@ -607,7 +610,7 @@ public final class M3Test {
     private static Basicly basicly(String name, Model m, Tools tools, Tools.Confirm confirm, File lib) throws IOException {
         if (lib == null) lib = fresh(name + "-lib");
         File log = new File(work, name + "-log"); rm(log);
-        return new Basicly(lib, log, tools == null ? Tools.standard(lib, CLOCK) : tools, prefix(), m, null,
+        return new Basicly(lib, log, tools == null ? Tools.standard(lib, CLOCK, null, G) : tools, prefix(), m, null,
                 new Graphics.DotFileSink(new File(work, name + "-out"), CLOCK), confirm, CLOCK);
     }
 

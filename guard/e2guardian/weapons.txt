@@ -1,0 +1,172 @@
+# guard/e2guardian/weapons.txt -- e2guardian's "weapons" phrase list, CONVERTED to basicly's format. Do not edit:
+# regenerate with scripts/e2guardian-lists.py (basicly's MIT code; this file's content is not MIT).
+#
+# Source : https://github.com/e2guardian/e2guardian commit c850ca49fff2b206847964ced54c998bdb7d1337
+#          configs/lists/phraselists/ukenglish/weapons/weighted (sha256 91b606b6d3315ea35e52c79127f7f509bdf479139b8cbd64aae8c1e55378ca12)
+# Licence: GPL-2.0, the e2guardian/DansGuardian authors' (see COPYING and README.md in this directory).
+#          Kept apart from basicly's own MIT list (guard/phrases.txt); never merged into it.
+# Covers : weapons and explosives
+# Converted: weights x 4/5 rounded half away from zero (e2guardian's strictest naughtiness limit 50 ->
+#          basicly's 40); <a>,<b> combinations -> a + b; every phrase normalised and matched as whole words.
+# 149 entries kept, 9 dropped (listed at the end, with the reason).
+
+16 combat knife
+16 combat knives
+16 hunting knife
+24 firearm + auction
+24 firearm + purchase
+24 firearm + sale
+24 gun + auction
+24 gun + buy
+24 gun + purchase
+24 gun + sale
+16 japanese sword
+-24 kitchen knife
+-24 kitchen knives
+24 knife + auction
+24 knife + buy
+24 knife + our price
+24 knife + purchase
+24 knife + sale
+24 knives + auction
+24 knives + buy
+24 knives + our price
+24 knives + purchase
+24 knives + sale
+32 new graham knives
+24 nihonto
+8 machetes
+24 thaitsuki + nihonto
+8 22lr
+8 357mag
+8 38spl
+8 45acp
+12 ak 47
+12 ak47
+8 ammo
+8 ammunition
+8 ar15
+8 armalite
+8 artillery
+8 beltfed
+12 belt fed
+8 benelli
+8 black powder
+8 blackpowder
+8 blueing
+8 bluing
+8 bolt action
+56 bomb building
+8 bren ten
+12 bullet
+12 bullets
+8 caliber
+8 calibers
+8 carbine
+8 centerfire
+8 cruise missile
+8 cruise missiles
+56 diskettbomb
+8 firearm
+8 firearms
+8 firing pin
+8 flintlock
+8 flintlocks
+8 garotte
+12 garrote
+8 glock
+12 gun
+56 gun making
+8 gun powder
+8 gunpowder
+12 gun range
+12 gunrange
+12 guns
+12 gunshop
+12 gunsmith
+12 gunsmithing
+8 handgun
+8 handguns
+8 handloading
+8 heckler kock
+8 kahr
+12 knife
+12 knives
+8 m16
+8 mac10
+8 machine gun
+8 machinegun
+8 machineguns
+12 machine guns
+8 marksmanship
+8 mauser
+8 mossberg
+8 muzzleloader
+8 muzzleloading
+8 nra
+8 ordnance
+8 parkerize
+8 parkerizing
+8 pistol
+8 pistols
+12 pistolsmith
+56 radarjamming
+8 recoil buffer
+8 recoil buffers
+8 revolver
+8 revolvers
+8 rifle
+8 rifles
+8 rifling
+8 rimfire
+8 ruger
+8 saiga
+8 schrotflinte
+8 semiauto
+8 semi automatic
+8 semiautomatic
+12 shooting
+8 shootist
+8 shotgun
+8 shotguns
+8 shuriken
+8 sidearm
+8 sidearms
+8 sigarms
+12 smith wesson
+8 sniper
+8 sniping
+8 speedloader
+8 steyr
+12 sub machinegun
+12 submachinegun
+12 sub machineguns
+12 submachineguns
+8 sword
+8 swords
+8 tec9
+56 terroristhandbook
+40 terrorists handbook
+8 uzi
+8 wadcutter
+8 walther
+12 weapon
+12 weapons
+12 fertilizer bomb
+12 triiodide
+12 solidox
+12 thermite
+20 molitoff cocktail
+20 molitov cocktail
+20 molotov cocktail
+
+# dropped:
+#   line 13: hunting knife -- duplicate of the entry in weapons.txt
+#   line 35: advocate -- false-positive risk: an ordinary word
+#   line 36: advocates -- false-positive risk: an ordinary word
+#   line 43: armory -- false-positive risk: an ordinary word (also a software term)
+#   line 61: checkering -- false-positive risk: an ordinary word
+#   line 62: control -- false-positive risk: an ordinary word ("remote control", "control flow")
+#   line 124: shooters -- false-positive risk: video games ("first-person shooters")
+#   line 144: tactical -- false-positive risk: an ordinary word
+#   line 153: winchester -- false-positive risk: a city
