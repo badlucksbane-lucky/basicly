@@ -12,7 +12,9 @@ training) aren't part of basicly.
 ## The pipeline
 
 1. A question comes in, typed or spoken (`bin/ask --voice`; the app's Mic button).
-2. `bin/search` finds matching passages in `library/` and matching tools in `tools/` by keyword.
+2. `bin/search` finds matching passages in `library/` and matching tools in `tools/` by keyword. With
+   `BASICLY_EMBED_URL` set it also finds passages by meaning, and with `BASICLY_RERANK_URL` set a reranker
+   judges and orders them (shell only so far; see "Meaning search").
 3. If nothing matches, the reply is "That is outside my library." and the model isn't run.
    `BASICLY_OPEN=1` turns this off.
 4. Otherwise the model answers in channel-coded lines (S, T, X, G; see the [README](../README.md#how-it-works)).
@@ -84,8 +86,18 @@ in `df`'s own columns.
 | `BASICLY_NO_GRAMMAR` | Set to 1 to turn the forced format off | off |
 | `BASICLY_NO_TOOL_FIRST` | Set to 1 to never force a tool call (see "Tool gating") | off |
 | `BASICLY_GRAMMAR` | Grammar file that `bin/model` sends (`bin/ask` sets it for each round) | `grammar/lines.gbnf` |
-| `BASICLY_TOP` | Number of passages given to the model | 3 |
-| `BASICLY_MIN_SCORE` | Keyword matches a passage needs | 1 for short questions, otherwise 2 |
+| `BASICLY_TOP` | Number of passages given to the model (with meaning search: of the combined list) | 3 |
+| `BASICLY_MIN_SCORE` | Keyword matches a passage needs (to be a keyword hit) | 1 for short questions, otherwise 2 |
+| `BASICLY_EMBED_URL` | The embedding llama-server's `/v1/embeddings` address. Set: meaning search is on (see "Meaning search"); unset: keyword search only, exactly as before | unset (off) |
+| `BASICLY_MIN_SIM` | Cosine a passage needs to be a meaning hit | 0.24 |
+| `BASICLY_INDEX_DIR` | Where passage vectors are cached (git-ignored) | `index/` |
+| `BASICLY_EMBED_CMD` | A different embedder command (same protocol as `bin/embed`) | `bin/embed` |
+| `BASICLY_EMBED_TIMEOUT` | Seconds `bin/embed` waits for the server | 30 |
+| `BASICLY_RERANK_URL` | The reranker llama-server's `/v1/rerank` address. Set (with meaning search on): candidates are reranked and a meaning-only hit needs `BASICLY_MIN_RERANK`; unset or failing: the cosine-only rule | unset (off) |
+| `BASICLY_MIN_RERANK` | Reranker score a meaning-only candidate needs to be kept (keyword hits are always kept) | 0.01 |
+| `BASICLY_RERANK_MIN_SIM` | Cosine a passage needs to be sent to the reranker as a candidate | 0.24 |
+| `BASICLY_RERANK_CMD` | A different reranker command (same protocol as `bin/rerank`) | `bin/rerank` |
+| `BASICLY_RERANK_TIMEOUT` | Seconds `bin/rerank` waits for the server | 30 |
 | `BASICLY_OPEN` | Set to 1 to answer even when nothing matches | off |
 | `BASICLY_MUTE` | Set to 1 to print speech only (app: `--ez mute true` or the Mute button) | off |
 | `BASICLY_GFX_SIZE` | Diagram size in inches at 100 dpi | `3.2,2.4` |
@@ -243,6 +255,215 @@ Examples:
 A look-alike that the two-thirds rule forces, and that isn't an instruction, is still forced: "what is the
 storage capacity of a DVD". This is accepted rather than fixed, for the reasons in
 [evaluation.md](evaluation.md#m3-eval).
+
+## Meaning search
+
+Keyword search only finds a passage that shares a word with the question: "when should my vehicle get its
+lubricant replaced" finds nothing, although `car` answers it. Meaning search (the Keyframe Bank spec's
+"librarian") adds a small embedding model: every passage and the question are turned into vectors, and a
+passage whose vector is close to the question's is found too. It is in the shell path only; the app still
+searches by keyword.
+
+**Model.** all-MiniLM-L6-v2 (sentence-transformers), Q8_0 GGUF: 384 dimensions, mean pooling (read from
+the GGUF), 25 MB on disk, about 50-56 MB RSS for the whole llama-server on the Pixel 6a.
+
+| | |
+|---|---|
+| file | `all-MiniLM-L6-v2-Q8_0.gguf` (25,008,064 bytes) |
+| source | `https://huggingface.co/second-state/All-MiniLM-L6-v2-Embedding-GGUF/resolve/main/all-MiniLM-L6-v2-Q8_0.gguf` |
+| licence | Apache-2.0 (the GGUF repo and the base model `sentence-transformers/all-MiniLM-L6-v2`) |
+| sha256 | `263215c3cadd6e16740741a7624ab4cbb6c8e777688bd5331ecfbf5681c2f8ed` |
+
+It goes in `~/models/` on the phone, never into this repository. It was chosen over bge-small-en-v1.5,
+multi-qa-MiniLM-L6-cos-v1, gte-small and snowflake-arctic-embed-s on the tune split (see
+[evaluation.md](evaluation.md#meaning-search)).
+
+**Server.** Termux's prebuilt `llama-server`, on its own port so that it never clashes with the chat
+server (`BASICLY_URL`, port 8080 by default), bound to 127.0.0.1:
+
+```sh
+curl -L -o ~/models/all-MiniLM-L6-v2-Q8_0.gguf \
+  https://huggingface.co/second-state/All-MiniLM-L6-v2-Embedding-GGUF/resolve/main/all-MiniLM-L6-v2-Q8_0.gguf
+sha256sum ~/models/all-MiniLM-L6-v2-Q8_0.gguf      # must print the sha256 in the table above
+# start
+nohup llama-server -m ~/models/all-MiniLM-L6-v2-Q8_0.gguf --embeddings --host 127.0.0.1 --port 8091 \
+  -c 512 -b 512 -ub 512 -t 4 >~/models/embed-server.log 2>&1 </dev/null &
+export BASICLY_EMBED_URL=http://127.0.0.1:8091/v1/embeddings
+# stop
+pkill -f '[l]lama-server -m .*all-MiniLM'
+```
+
+`-c/-b/-ub 512`: the model reads at most 512 tokens, and llama-server refuses a longer input outright.
+
+**`bin/embed`** reads one text per line and prints `model <id>` (the model the server reports), then one
+vector per text, numbers separated by spaces. It exits 1 and prints nothing when `BASICLY_EMBED_URL` is
+unset, the server can't be reached or answers with an error, or the reply isn't one non-empty numeric vector
+per text. `BASICLY_EMBED_CMD` replaces it (the tests use `tests/stub-embed`).
+
+**Which passages.** Only the ones keyword search may return: not `source: model`, not over the guardian's
+limit (the same `lib/guard.awk` rule), not empty. These are never embedded, never indexed and never
+returned. If the guardian can't start, no passage is returned at all (fail closed), as in keyword search.
+`BASICLY_GUARD_REPORT` still lists only flagged passages that matched the question by keyword. The text
+embedded (and sent to the reranker) is the passage text after the header, whitespace squeezed, cut to its
+first 500 characters (one token covers at least one character, so this always fits in 512 tokens). A longer
+passage is matched on its start.
+
+**Index.** `${BASICLY_INDEX_DIR:-$BASICLY_HOME/index}` (git-ignored), one file per model:
+`<sha256 of the model id>.tsv`. The first line is `model<TAB><id>`, then one `<sha256 of the embedded
+text><TAB><vector>` line per text. On each search every eligible passage's text is hashed; texts whose hash
+isn't in the current model's file are embedded (in one request) and appended, and nothing else is
+recomputed. An edited passage gets a new hash and is re-embedded; a header-only edit (the date) is not. A
+different model (another id from the server) gets a new file, so everything is embedded again. Old lines
+are never removed; deleting the directory is always safe. If the directory can't be written, search still
+works and just re-embeds. A line whose vector doesn't have the question vector's length (a cut-off write, or
+another build of the model reporting the same id), or that isn't `hash<TAB>vector`, is dropped from the file
+with a message on stderr naming the file (`search: index <file>: dropped N line(s) ...`), and its passage is
+embedded again; one damaged line no longer turns meaning search off.
+
+**Ranking without the reranker (cosine only).** With `BASICLY_RERANK_URL` unset, or when the reranker
+fails, plain `bin/search` returns the union of:
+
+- every keyword hit (as before: at least `BASICLY_MIN_SCORE` terms), and
+- every eligible passage whose cosine with the question is at least `BASICLY_MIN_SIM`.
+
+Each gets **score = keyword terms matched + cosine** (a negative cosine counts as 0), printed with three
+decimals (`2.466<TAB>car`; a meaning-only hit is `0.392<TAB>car`). The list is sorted by score, best first,
+ties by id, and cut to `BASICLY_TOP`. Since a cosine is below 1, a keyword hit with more terms always ranks
+above one with fewer, and every keyword hit ranks above every meaning-only hit; among hits with the same
+number of terms the closer meaning comes first (keyword-only search orders those by id). `bin/ask` only uses
+the ids.
+
+**Reranker.** With `BASICLY_RERANK_URL` set as well, a cross-encoder reads the question together with each
+candidate passage and scores how well the passage answers it, which a cosine of two separate vectors can't
+do.
+
+| | |
+|---|---|
+| model | gte-reranker-modernbert-base (Alibaba-NLP), Q4_K_M GGUF, ModernBERT, 149M parameters |
+| file | `gte-reranker-modernbert-base-Q4_k_m.gguf` (106,644,992 bytes) |
+| source | `https://huggingface.co/keisuke-miyako/gte-reranker-modernbert-base-gguf-q4_k_m/resolve/main/gte-reranker-modernbert-base-Q4_k_m.gguf` |
+| licence | Apache-2.0 (base model `Alibaba-NLP/gte-reranker-modernbert-base`) |
+| sha256 | `33ecd163b361f52052420c651ded82d87895f3f1e64a314eee5d0b8a57055ae5` |
+
+It goes in `~/models/` on the phone, never into this repository. It was chosen over jina-reranker-v1-tiny/turbo,
+ms-marco-MiniLM-L6/L12 and bge-reranker-base on the calibration rows (see
+[evaluation.md](evaluation.md#meaning-search)): the small BERT rerankers lose their pooler layer in
+llama.cpp's GGUF conversion and score poorly, and bge-reranker-base (219 MB) is over the size budget.
+
+```sh
+curl -L -o ~/models/gte-reranker-modernbert-base-Q4_k_m.gguf \
+  https://huggingface.co/keisuke-miyako/gte-reranker-modernbert-base-gguf-q4_k_m/resolve/main/gte-reranker-modernbert-base-Q4_k_m.gguf
+sha256sum ~/models/gte-reranker-modernbert-base-Q4_k_m.gguf   # must print the sha256 in the table above
+# start
+nohup llama-server -m ~/models/gte-reranker-modernbert-base-Q4_k_m.gguf --reranking --host 127.0.0.1 --port 8092 \
+  -c 1024 -b 1024 -ub 1024 -t 4 >~/models/rerank-server.log 2>&1 </dev/null &
+export BASICLY_RERANK_URL=http://127.0.0.1:8092/v1/rerank
+# stop (run it as its own command: the pattern would also match a shell line that contains the start command)
+pkill -f '[l]lama-server -m .*gte-reranker'
+```
+
+`-c/-b/-ub 1024`: one (question, passage) pair is at most 200 + 500 characters, so it always fits in one
+batch. About 146 MB RSS on the Pixel 6a.
+
+**`bin/rerank`** reads the question on its first line and one passage per further line, and prints `model
+<id>`, then one score per passage in input order (the server's raw score: higher = more relevant, not a
+probability). It exits 1 and prints nothing when `BASICLY_RERANK_URL` is unset, there is no passage, the
+server can't be reached or answers with an error, or the reply isn't one numeric score per passage with each
+index once. `BASICLY_RERANK_CMD` replaces it (the tests use `tests/stub-rerank`). The question is cut to 200
+characters and each passage to the same 500 characters that are embedded.
+
+**Ranking with the reranker.** Plain `bin/search`:
+
+1. **Candidates:** every keyword hit, plus every eligible passage whose cosine is at least
+   `BASICLY_RERANK_MIN_SIM` (default 0.24). No candidate: nothing is returned, and the reranker isn't called.
+2. **Rerank:** one `bin/rerank` call scores every candidate against the question.
+3. **Keep:** every keyword hit, whatever its score (the reranker never drops a keyword hit on its own, so a
+   question keyword search answered today can't lose its passage), and every other candidate whose score is
+   at least `BASICLY_MIN_RERANK` (default 0.01).
+4. **Order:** by the reranker's score, best first, ties by id, cut to `BASICLY_TOP`. A keyword hit can rank
+   below a meaning hit the reranker prefers. **score = the reranker's score**, printed with three decimals
+   (`1.262<TAB>car`; it can be negative, e.g. a keyword hit the reranker doesn't like).
+
+The cosine-only score (keyword terms + cosine) is not used in this mode.
+
+**Tools stay keyword-only.** `-t` and `-f` never call the embedder or the reranker, and their output is byte-for-byte what it
+was. Rule 2 of tool gating compares with the best **keyword** passage score: `-f` runs its inner passage
+search with `BASICLY_EMBED_URL` cleared. `tests/retrieval/keyword-diff.sh` checks this for every eval and
+retrieval question.
+
+**Declining.** Unchanged in `bin/ask`: the question declines without the model when search and tool search
+both return nothing. With meaning search on, a passage matches when it is a keyword hit, or (reranker on)
+its cosine is `>= BASICLY_RERANK_MIN_SIM` and its reranker score `>= BASICLY_MIN_RERANK`, or (cosine only)
+its cosine is `>= BASICLY_MIN_SIM`.
+
+**Threshold: 0.24, and how it was chosen.** The retrieval set (`tests/retrieval/questions.tsv`) is split
+into `tune`, `held` and `held2` rows. Rule: take the threshold range that maximises *(paraphrase hit@1 rate +
+out-of-library decline rate)* on the calibration rows, and use its midpoint, rounded to two decimals.
+
+1. On `tune` alone this gave **0.14** (range 0.118-0.154). Run once on `held`, it declined only 67% of the
+   out-of-library rows (d07, o05, o08 were returned a passage), below the spec's 90%.
+2. `held` was then spent: the same rule on `tune` + `held` gave **0.24** (range 0.231-0.253). A fresh
+   held-out set, `held2` (24 paraphrases, 17 out-of-library questions), was written and checked against
+   keyword search only, before 0.24 was ever run on it.
+3. On `held2`, 0.24 gives paraphrase hit@1 92% and hit@3 92%, but declines only 76% of the out-of-library
+   rows (13 of 17).
+
+No single threshold met both targets on these sets (see the sweep in
+[evaluation.md](evaluation.md#meaning-search)): out-of-library questions on a library topic ("how do I recycle
+old batteries" against the bins passage, "how do I make a birthday cake" against birthdays) score as high as
+real paraphrases. Those questions now reach the model, which then has to decline, as it already must for
+`d04`/`d05`.
+
+**Reranker thresholds: `BASICLY_RERANK_MIN_SIM` 0.24, `BASICLY_MIN_RERANK` 0.01.** In steps:
+
+1. **Iteration 2: 0.24 / 0.62.** Chosen with `tune`, `held` and `held2` pooled (all spent by then). Rule:
+   among the settings that meet the paraphrase targets and keep every eval passage row in the top 3 on
+   those rows, take the most out-of-library declines, then the most paraphrase hits, and use the midpoint
+   of the tied plateau (cut 0.23-0.25, score 0.558-0.690). A looser candidate cut was tried and was worse:
+   on-topic out-of-library questions then reach the reranker, and it scores them as high as real
+   paraphrases. So the calibrated cut equals `BASICLY_MIN_SIM`, and the reranker is a second, stricter judge
+   of the cosine hits (and the order of all hits), not a way to find more. **The project owner confirmed this (2026-11-16):
+   the cut before the reranker stays equal to `BASICLY_MIN_SIM`.** On a fresh split, `held3`, measured once:
+   paraphrase hit@1 and hit@3 89%, every eval passage row in the top 3, d01 d02 d03 d06 d07 declined, but
+   only 64% of the out-of-library rows declined (cosine only 43%), against a 90% target. The ones that got
+   through ("how do I water a lawn in a drought" -> plants, "how much does a new car cost" -> car, ...) are
+   on a passage's topic, and the reranker scores them like real paraphrases.
+2. **Criterion 3 relaxed (the project owner, 2026-11-16).** Search may return the topic passage for an **on-topic near
+   miss** (a question on a library topic that no passage answers; rule and re-classed rows in
+   [evaluation.md](evaluation.md#near-misses-criterion-3-relaxed-the-owners-decision-2026-11-16-and-held4)).
+   Such a question reaches the chat model, and declining it is the model's job (and a later grounding
+   check's, part 1b), as for `d04`/`d05`. The criterion now counts only **off-topic** out-of-library rows.
+3. **Iteration 3: 0.24 / 0.01.** Checked per split, 0.62 failed the paraphrase hit@3 target on `tune` and
+   on `held2` (83% each), so it was re-chosen. Rule: among the settings that meet the paraphrase targets,
+   keep every eval passage row in the top 3, and decline at least 90% of the off-topic rows and all five d
+   rows **on every spent split on its own** (tune, held, held2, held3), take the most off-topic declines,
+   then paraphrase hits, and the midpoint of the plateau, with the cut held at `BASICLY_MIN_SIM` as
+   confirmed above (plateau -0.263 to 0.290 -> 0.01). A reranker score near 0 still turns away weak cosine
+   hits ("who painted the mona lisa" -> birthdays). On a fresh split, `held4` (18 paraphrases, 12 off-topic,
+   7 near misses), sha256 recorded before it was measured once: paraphrase hit@1 and hit@3 **89%**, every
+   eval passage row in the top 3, off-topic declined **100%** (12 of 12), d01 d02 d03 d06 d07 declined; 6 of
+   the 7 near misses returned their topic passage (not scored).
+
+**Fallback.** Two levels:
+
+1. **Meaning search off or failing -> keyword only.** With `BASICLY_EMBED_URL` unset, `bin/search` runs
+   exactly the keyword search, and neither the embedder nor the reranker is ever started (also when
+   `BASICLY_RERANK_URL` is set). With it set, any embedder failure (the server is down or unreachable, a
+   bad reply, a question vector of the wrong size, a `BASICLY_MIN_SIM` that isn't a number) prints the
+   keyword result exactly as without meaning search.
+2. **Reranker off or failing -> cosine only.** With `BASICLY_RERANK_URL` unset, the rule is the cosine-only
+   one above. With it set, if the reranker fails (down, unreachable, an error, not one number per
+   candidate), or `BASICLY_MIN_RERANK` or `BASICLY_RERANK_MIN_SIM` isn't a number, `bin/search` prints a
+   message on stderr and gives exactly the cosine-only output.
+
+A down server costs about one failed local connection per question.
+
+**Cost.** On the Pixel 6a, the reranker adds about 0.5 s per question when there is a candidate (mean 489
+ms, median 536 ms, max 1.7 s for two or three candidates). A whole meaning + reranker `bin/search` takes about
+1.2 s. A cosine-only `bin/search` takes about 630-690 ms (keyword-only: about 130 ms). The
+embedding request itself takes about 50 ms; the rest is starting processes (about 30 ms each in Termux).
+The first search after a library change also embeds the new passages (about 1.4 s for the 9-passage
+library from empty).
 
 ## Guardian
 

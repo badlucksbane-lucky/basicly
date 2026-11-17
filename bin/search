@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
-# Keyword search. Prints "score<TAB>id" lines, best first.
-#   bin/search "question"        search library/*.txt (passages)
-#   bin/search -t "question"     search tools/* (their "# desc:" and "# words:" lines)
+# Keyword search, plus meaning search for passages. Prints "score<TAB>id" lines, best first.
+#   bin/search "question"        search library/*.txt (passages). With BASICLY_EMBED_URL set, also by meaning
+#                                (lib/meaning.sh; docs/architecture.md "Meaning search"): with BASICLY_RERANK_URL
+#                                set, keyword hits + passages with cosine >= BASICLY_RERANK_MIN_SIM, reranked; a
+#                                meaning-only one is kept if its reranker score >= BASICLY_MIN_RERANK, score = the
+#                                reranker's. Reranker unset or failing: keyword hits + cosine >= BASICLY_MIN_SIM,
+#                                score = keyword terms + cosine. BASICLY_EMBED_URL unset, or the embedder fails:
+#                                keyword only, exactly as before
+#   bin/search -t "question"     search tools/* (their "# desc:" and "# words:" lines); -t and -f are always
+#                                keyword only, also with BASICLY_EMBED_URL set
 #   bin/search -f "question"     the tools of -t (same top N, same order) that tool first FORCES:
 #                                1. the tool explains at least two thirds of the question's terms
 #                                   (3 * score >= 2 * terms). A tool whose call takes free text (its desc
@@ -32,7 +39,8 @@ elif [ "${1:-}" = "-f" ]; then mode="tools"; first=1; shift; fi
 query="$*"
 pbest=0
 if [ "$first" = 1 ]; then
-  pbest="$("${BASH_SOURCE[0]}" "$query" | head -n 1 | cut -f1)"; pbest="${pbest:-0}"
+  # rule 2 compares with the best KEYWORD passage score: meaning search is off for this call
+  pbest="$(BASICLY_EMBED_URL= "${BASH_SOURCE[0]}" "$query" | head -n 1 | cut -f1)"; pbest="${pbest:-0}"
 fi
 
 shopt -s nullglob
@@ -45,6 +53,8 @@ else
 fi
 [ "${#files[@]}" -eq 0 ] && exit 0
 
+# keyword hits, all of them, best first ("score<TAB>id", plus "<TAB>forced" for tools)
+keyword_hits() {
 awk -v q="$query" -v mode="$mode" -v min="$min" -v home="$HOME_DIR" -v report="${BASICLY_GUARD_REPORT:-}" "$(cat "$HOME_DIR/lib/guard.awk")"'
 BEGIN {
   if (mode == "library" && !guard_init(home)) { print "search: guardian: " guard_error > "/dev/stderr"; gfail = 1 }
@@ -108,4 +118,18 @@ END {
   if (nterms > 0) flush()
   for (k = 1; k <= nt; k++) print tl[k] "\t" ((!instr && (tf[k] || (te[k] >= 1 && te[k] == maxev))) ? 1 : 0)
 }
-' "${files[@]}" | sort -k1,1nr -k2,2 | head -n "${BASICLY_TOP:-3}" | awk -F '\t' -v first="$first" -v pbest="$pbest" -v OFS='\t' '!first || ($3 == 1 && $1 > pbest + 0) { print $1, $2 }'
+' "${files[@]}" | sort -k1,1nr -k2,2
+}
+
+# meaning search: plain-library mode only, and only with BASICLY_EMBED_URL set. On any failure of the embedder
+# or the index the keyword hits are printed exactly as without it.
+if [ "$mode" = "library" ] && [ -n "${BASICLY_EMBED_URL:-}" ]; then
+  kw="$(keyword_hits)"
+  . "$HOME_DIR/lib/meaning.sh"
+  if meaning_search "$kw" "${files[@]}"; then exit 0; fi
+  [ -n "$kw" ] || exit 0
+  printf '%s\n' "$kw" | head -n "${BASICLY_TOP:-3}" | awk -F '\t' -v first="$first" -v pbest="$pbest" -v OFS='\t' '!first || ($3 == 1 && $1 > pbest + 0) { print $1, $2 }'
+  exit 0
+fi
+
+keyword_hits | head -n "${BASICLY_TOP:-3}" | awk -F '\t' -v first="$first" -v pbest="$pbest" -v OFS='\t' '!first || ($3 == 1 && $1 > pbest + 0) { print $1, $2 }'

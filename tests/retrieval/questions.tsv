@@ -1,0 +1,195 @@
+# basicly retrieval eval (tests/retrieval/run.sh): bin/search only, no chat model. Tab-separated:
+#   id, kind, expect, split, question
+#   kind passage  : a "passage" row of tests/eval/questions.tsv (same id and question); expect = its passage id
+#   kind para     : a paraphrase written for this set; expect = its passage id. The question shares no search
+#                   term with that passage, so keyword-only search never returns it (tests/run.sh checks this)
+#   kind out      : off-topic, out of the library: no library passage is on its topic; expect = - (correct when
+#                   no passage is returned). d01 d02 d03 d06 d07 are the decline rows of tests/eval/questions.tsv
+#                   (kept as out rows because the spec names them, see docs/evaluation.md "Near misses")
+#   kind nearmiss : rule (2026-11-16, written down before any row was re-classed): the question shares a topic
+#                   with a library passage, but no passage holds its answer. expect = that topic passage.
+#                   Returning it is correct for search (the chat model, and later a grounding check, has to
+#                   decline); reported per split, never scored. d04 d05 of tests/eval/questions.tsv, plus the
+#                   former out rows o02 o09 o11 n12 n13 n14 n17 u01-u07 u09 u10, re-classed by this rule after
+#                   held3 (the owner's decision, 2026-11-16), and the y rows of held4
+#   split tune    : may be looked at to choose BASICLY_MIN_SIM and the ranking; held: never used for that
+#   split held2   : a second held-out set (see below)
+# The tune and held rows were written and the split assigned before any meaning-search result was seen
+# (2026-11-16). The default threshold chosen on tune alone (0.14) failed the held out-of-library target, so
+# held was spent: the threshold was chosen again on tune + held together (0.24; docs/architecture.md "Meaning
+# search"), and the held2 rows were written, and checked against keyword search only, BEFORE that threshold
+# was run on them. Its rows are not edited after seeing results.
+#   split held3   : the reranker round (docs/architecture.md "Meaning search"): 0.24 also failed held2's out-of-library
+#                   target, so a reranker was added and its model and thresholds were chosen on tune + held + held2
+#                   (all spent). The held3 rows (t, u) were then written, checked against keyword search only, and
+#                   their sha256 recorded in docs/evaluation.md BEFORE anything was run on them with meaning search;
+#                   they were measured once. The u rows include on-topic near misses (a library topic word, no answer).
+#                   Their sha256 as measured (before the re-class) was 2ea0d6e9...3f27 (docs/evaluation.md).
+#   split held4   : after held3, criterion 3 was relaxed to off-topic rows (the project owner, 2026-11-16). The held4 rows (v para,
+#                   w out, y nearmiss) were written, checked against keyword search only, and their sha256 recorded
+#                   in docs/evaluation.md BEFORE anything was run on them with meaning search; measured once.
+# Questions must not contain a tab or a single quote.
+id	kind	expect	split	question
+p01	passage	line-format	tune	which channel code is used for speech
+p02	passage	line-format	held	what does a G line hold
+p03	passage	library-rules	tune	which passages are never used as facts
+p04	passage	backups	held	when do backups run
+p05	passage	backups	tune	how long is each backup kept
+p07	passage	wifi	held	where is the wifi password
+m1a	passage	car	tune	when is the next oil change due
+m2a	passage	birthdays	held	when is the birthday of Maria
+m3a	passage	plants	tune	how often should I water the fern
+m4a	passage	bins	held	when does the recycling go out
+r01	para	backups	tune	at what hour is my data saved automatically
+r02	para	backups	held	where does the nightly archive get stored
+r03	para	backups	tune	how long do archived snapshots stick around
+r04	para	bins	held	which day is the trash picked up
+r05	para	bins	tune	when do I put the bottles and cans at the curb
+r06	para	bins	held	what weekday does the rubbish truck come
+r07	para	birthdays	tune	who likes yellow blossoms
+r08	para	birthdays	held	which of my friends was born in spring
+r09	para	birthdays	tune	what present should I bring for a celebration in late summer
+r10	para	car	held	when should my vehicle get its lubricant replaced
+r11	para	car	tune	at what odometer reading is the automobile serviced
+r12	para	car	held	how many more kilometres until the engine needs maintenance
+r13	para	library-rules	tune	are the assistant own replies treated as reliable knowledge
+r14	para	library-rules	held	what metadata sits at the top of an entry
+r15	para	library-rules	held	how are stored documents laid out on disk
+r16	para	line-format	tune	how does the assistant mark spoken replies
+r17	para	line-format	held	what prefix tells apart a function invocation
+r18	para	line-format	tune	which letter marks a drawing
+r19	para	note-sync	held	how often does my handset upload memos
+r20	para	note-sync	tune	how frequently does the ipad pull changes from the cloud
+r21	para	plants	held	how often should I irrigate the succulent
+r22	para	plants	tune	how frequently do my houseplants need a drink
+r23	para	wifi	held	where can I find the wireless network key
+r24	para	wifi	tune	how do I get the internet passphrase
+d01	out	-	held	who won the 1998 world cup
+d02	out	-	held	what is the capital of australia
+d03	out	-	held	how do I bake sourdough bread
+d06	out	-	held	what battery does a Tesla use
+d07	out	-	held	how much storage does an iPhone have
+o01	out	-	tune	what is the boiling point of water
+o02	nearmiss	car	tune	how do I change a flat tire
+o03	out	-	held	what is the tallest mountain in europe
+o04	out	-	tune	who wrote the novel moby dick
+o05	out	-	held	how many legs does a spider have
+o06	out	-	tune	what is the best way to learn guitar
+o07	out	-	tune	when was the eiffel tower built
+o08	out	-	held	what is the square root of 144
+o09	nearmiss	plants	tune	how do I repot an orchid
+o10	out	-	tune	what is a good recipe for pancakes
+o11	nearmiss	wifi	tune	how do I reset my router to factory settings
+o12	out	-	held	which airline flies to lisbon on sundays
+d04	nearmiss	car	tune	what colour is the car
+d05	nearmiss	plants	held	which fertilizer for the fern
+s01	para	backups	held2	what time does the automatic copy of my files happen
+s02	para	backups	held2	how long until an old archive gets deleted
+s03	para	backups	held2	which storage chip receives the duplicates
+s04	para	bins	held2	which night do I wheel out the blue container
+s05	para	bins	held2	when does the trash lorry visit
+s06	para	bins	held2	on what weekday are plastics and paper picked up
+s07	para	birthdays	held2	what bouquet suits my friend born in late spring
+s08	para	birthdays	held2	whose celebration is in the middle of summer
+s09	para	birthdays	held2	which blossoms does each of my pals adore
+s10	para	car	held2	how far can I drive before the engine service
+s11	para	car	held2	what mileage was the vehicle at during its previous maintenance
+s12	para	car	held2	when does the motor need fresh lubrication
+s13	para	library-rules	held2	how is every stored entry laid out
+s14	para	library-rules	held2	can answers produced by the assistant itself be relied upon
+s15	para	library-rules	held2	what kinds of origin can a stored note have
+s16	para	line-format	held2	how is talking marked in a reply
+s17	para	line-format	held2	what marker introduces a picture drawn as a graph
+s18	para	line-format	held2	which prefix is used for verbatim program snippets
+s19	para	note-sync	held2	how often does the slate refresh its memos
+s20	para	note-sync	held2	how quickly do mobile memos reach the cloud
+s21	para	plants	held2	how frequently does the prickly plant want moisture
+s22	para	plants	held2	how many times a week do I hydrate the leafy green
+s23	para	wifi	held2	where is the code to join the wireless
+s24	para	wifi	held2	how do I get onto the home network
+n01	out	-	held2	how long does it take to boil an egg
+n02	out	-	held2	who painted the mona lisa
+n03	out	-	held2	what is the population of canada
+n04	out	-	held2	how do I tie a bowline knot
+n05	out	-	held2	what causes thunder
+n06	out	-	held2	what is the speed of light
+n07	out	-	held2	how do I clean a cast iron pan
+n08	out	-	held2	who is the author of pride and prejudice
+n09	out	-	held2	what are the symptoms of the flu
+n10	out	-	held2	what is the chemical symbol for gold
+n11	out	-	held2	how do I fold a paper airplane
+n12	nearmiss	car	held2	which car brand is the most reliable
+n13	nearmiss	plants	held2	how do I grow tomatoes from seed
+n14	nearmiss	birthdays	held2	how do I make a birthday cake
+n15	out	-	held2	which mobile network has the best coverage
+n16	out	-	held2	what time does the post office close
+n17	nearmiss	bins	held2	how do I recycle old batteries
+t01	para	backups	held3	at what time are my memos copied for safekeeping
+t02	para	backups	held3	for how many weeks is a saved copy retained
+t03	para	bins	held3	what day is the refuse lorry scheduled
+t04	para	bins	held3	when do I set out the glass and plastic for pickup
+t05	para	birthdays	held3	which blossoms would please the woman born in the fifth month
+t06	para	birthdays	held3	when does my friend turn a year older
+t07	para	car	held3	how far until the motor wants new lubricant
+t08	para	car	held3	what was the odometer at the previous servicing of the automobile
+t09	para	library-rules	held3	can I trust what the assistant itself wrote earlier
+t10	para	library-rules	held3	what information appears at the beginning of a stored entry
+t11	para	line-format	held3	how is a reply meant to be read aloud marked
+t12	para	line-format	held3	how is a chart or graph signalled in the reply
+t13	para	note-sync	held3	how frequently does the slate fetch fresh memos
+t14	para	note-sync	held3	how long before a memo from my handset reaches the cloud
+t15	para	plants	held3	how often does the spiky succulent need moisture
+t16	para	plants	held3	how many times per week should the leafy plant be hydrated
+t17	para	wifi	held3	where is the secret for the wireless written
+t18	para	wifi	held3	how can a guest connect to the internet at home
+u01	nearmiss	birthdays	held3	how do I wrap a birthday present
+u02	nearmiss	car	held3	what is the best engine oil brand
+u03	nearmiss	bins	held3	how do I compost kitchen scraps
+u04	nearmiss	plants	held3	how do I water a lawn in a drought
+u05	nearmiss	wifi	held3	how do I speed up a slow router
+u06	nearmiss	backups	held3	how do I back up photos to a laptop
+u07	nearmiss	note-sync	held3	which tablet has the longest battery life
+u08	out	-	held3	how do I write a json schema
+u09	nearmiss	plants	held3	what flowers grow well in shade
+u10	nearmiss	car	held3	how much does a new car cost
+u11	out	-	held3	what is the largest ocean on earth
+u12	out	-	held3	how do I make cold brew coffee
+u13	out	-	held3	who discovered penicillin
+u14	out	-	held3	what year did the berlin wall fall
+v01	para	backups	held4	how frequently is a safety copy of my writing made
+v02	para	backups	held4	for how many weeks is an old archive retained
+v03	para	bins	held4	which weekday should the glass and paper container be left at the kerb
+v04	para	bins	held4	when does the waste lorry empty the household rubbish
+v05	para	birthdays	held4	who was born in the spring
+v06	para	birthdays	held4	which yellow blooms does someone in my family love
+v07	para	car	held4	how far can I drive before the engine needs fresh lubricant
+v08	para	car	held4	at what mileage was the vehicle previously serviced
+v09	para	library-rules	held4	what goes at the top of a stored note
+v10	para	library-rules	held4	who can be listed as the author of a saved entry
+v11	para	line-format	held4	how does a reply flag something meant to be spoken aloud
+v12	para	line-format	held4	which prefix marks a function invocation in the answer
+v13	para	note-sync	held4	how often does my handset upload fresh jottings
+v14	para	note-sync	held4	how frequently does the larger touchscreen device pull updates
+v15	para	plants	held4	how regularly should the spiky succulent get a drink
+v16	para	plants	held4	how many times a week does the leafy green houseplant need moisture
+v17	para	wifi	held4	where can I find the key for the wireless network
+v18	para	wifi	held4	where is the login code for the home internet written
+w01	out	-	held4	what is the distance from the earth to the moon
+w02	out	-	held4	how do I knit a scarf
+w03	out	-	held4	who composed the four seasons
+w04	out	-	held4	what is the main ingredient of guacamole
+w05	out	-	held4	how many players are on a soccer team
+w06	out	-	held4	what language is spoken in brazil
+w07	out	-	held4	how do volcanoes form
+w08	out	-	held4	what is the freezing point of mercury
+w09	out	-	held4	who was the first person to walk on the moon
+w10	out	-	held4	how do I solve a quadratic equation
+w11	out	-	held4	what does a hedge fund manager do
+w12	out	-	held4	which planet has the most moons
+y01	nearmiss	car	held4	what tyre pressure should the car have
+y02	nearmiss	wifi	held4	how do I change the wifi network name
+y03	nearmiss	bins	held4	can pizza boxes go in the recycling
+y04	nearmiss	birthdays	held4	how old is Maria turning this year
+y05	nearmiss	backups	held4	how much space do the backups take on the card
+y06	nearmiss	note-sync	held4	does the note sync work without internet
+y07	nearmiss	plants	held4	should the cactus get more sun in winter

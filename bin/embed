@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Texts to vectors, for meaning search (bin/search; docs/architecture.md "Meaning search"). Talks to a llama.cpp
+# llama-server started with --embeddings, at BASICLY_EMBED_URL (its OpenAI-style /v1/embeddings endpoint).
+#   printf '%s\n' "first text" "second text" | bin/embed
+# One text per input line (empty lines are not allowed). Prints "model <id>" (the model the server reports),
+# then one line per text, in input order: the vector, its numbers separated by single spaces.
+# Exit 1, printing nothing on stdout, when BASICLY_EMBED_URL is unset, the server cannot be reached or answers
+# with an error, or the reply is not one non-empty vector per text. bin/search then searches by keyword only.
+# Replace this file, or set BASICLY_EMBED_CMD, to use a different embedder (same input and output).
+set -u
+URL="${BASICLY_EMBED_URL:-}"
+[ -n "$URL" ] || { echo "embed: BASICLY_EMBED_URL is not set" >&2; exit 1; }
+texts="$(cat)"
+[ -n "$texts" ] || { echo "embed: no text" >&2; exit 1; }
+n="$(printf '%s\n' "$texts" | wc -l)"
+reply="$(printf '%s\n' "$texts" | jq -Rnc '{input: [inputs]}' \
+  | curl -sS --fail --connect-timeout 2 --max-time "${BASICLY_EMBED_TIMEOUT:-30}" \
+      -H 'Content-Type: application/json' -d @- "$URL")" || { echo "embed: no reply from $URL" >&2; exit 1; }
+out="$(printf '%s' "$reply" | jq -r --argjson n "$n" '
+  if (.data | type) == "array" and (.data | length) == $n
+     and all(.data[]; (.embedding | type) == "array" and (.embedding | length) > 0
+                      and all(.embedding[]; type == "number"))
+  then ("model " + ((.model // "unknown") | tostring)),
+       (.data | sort_by(.index)[] | .embedding | map(tostring) | join(" "))
+  else error("bad reply") end' 2>/dev/null)" || { echo "embed: not one vector per text in the reply" >&2; exit 1; }
+printf '%s\n' "$out"

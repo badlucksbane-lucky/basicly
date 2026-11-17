@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Scores (question, passage) pairs with a reranker, for meaning search (lib/meaning.sh; docs/architecture.md
+# "Meaning search"). Talks to a llama.cpp llama-server started with --reranking, at BASICLY_RERANK_URL (its
+# /v1/rerank endpoint).
+#   printf '%s\n' "question" "first passage" "second passage" | bin/rerank
+# The first input line is the question, every further line one passage (empty lines are not allowed). Prints
+# "model <id>" (the model the server reports), then one score per passage, in input order (higher = more
+# relevant; the server's raw score, not a probability).
+# Exit 1, printing nothing on stdout, when BASICLY_RERANK_URL is unset, there is no passage, the server cannot be
+# reached or answers with an error, or the reply is not one numeric score per passage (each index once).
+# lib/meaning.sh then falls back to the cosine-only rule. BASICLY_RERANK_CMD replaces this file (same protocol).
+set -u
+URL="${BASICLY_RERANK_URL:-}"
+[ -n "$URL" ] || { echo "rerank: BASICLY_RERANK_URL is not set" >&2; exit 1; }
+in="$(cat)"
+n=$(( $(printf '%s\n' "$in" | wc -l) - 1 ))
+[ "$n" -ge 1 ] || { echo "rerank: no passage" >&2; exit 1; }
+reply="$(printf '%s\n' "$in" | jq -Rnc '[inputs] | {query: .[0], documents: .[1:], top_n: (length - 1)}' \
+  | curl -sS --fail --connect-timeout 2 --max-time "${BASICLY_RERANK_TIMEOUT:-30}" \
+      -H 'Content-Type: application/json' -d @- "$URL")" || { echo "rerank: no reply from $URL" >&2; exit 1; }
+out="$(printf '%s' "$reply" | jq -r --argjson n "$n" '
+  if (.results | type) == "array" and (.results | length) == $n
+     and all(.results[]; (.index | type) == "number" and (.relevance_score | type) == "number")
+     and ([.results[].index] | sort) == [range(0; $n)]
+  then ("model " + ((.model // "unknown") | tostring)),
+       (.results | sort_by(.index)[] | .relevance_score | tostring)
+  else error("bad reply") end' 2>/dev/null)" || { echo "rerank: not one score per passage in the reply" >&2; exit 1; }
+printf '%s\n' "$out"

@@ -8,8 +8,11 @@ traceable.
 
 ## What has and hasn't been tested
 
-**Shell, with a stand-in model** (`bash tests/run.sh`): search, declining, line routing, the tool loop,
+**Shell, with a stand-in model** (`bash tests/run.sh`): search, meaning search with a stub embedder (fallback, index cache, ranking, guardian), declining, line routing, the tool loop,
 tool confirmation, diagram rendering and refusal, the log and stats.
+
+**Shell, meaning search on the Pixel 6a** (retrieval only, no chat model; embedder and reranker): see
+"Meaning search" below. `tests/run.sh` covers the reranker with a stub (rule, both fallbacks, `bin/rerank`).
 
 **Shell, on a step-node phone** against the real llama-server (Qwen2.5-1.5B, port 8090): the connection
 and grammar in `bin/model`, and the tool loop (the spot check below).
@@ -476,6 +479,352 @@ Mean (range) across runs:
 **Conclusion:** the default stays Qwen2.5-1.5B. The 3B is more accurate but slower, heavier and
 non-commercial. Qwen3-1.7B is more accurate on facts, but it breaks the decline behaviour that basicly
 depends on.
+
+## Meaning search
+
+Retrieval only: `tests/retrieval/run.sh` runs `bin/search` (no chat model) on every row of
+`tests/retrieval/questions.tsv`, keyword-only and with meaning search on, on the Pixel 6a in Termux, against
+the embedding llama-server of [architecture.md](architecture.md#meaning-search) (all-MiniLM-L6-v2 Q8_0, port
+8091, 127.0.0.1). Run on 2026-11-16 with the repo's 9-passage library and `BASICLY_TOP=3`.
+
+```sh
+# on the phone, in its copy of basicly, with the server started as in architecture.md
+BASICLY_EMBED_URL=http://127.0.0.1:8091/v1/embeddings bash tests/retrieval/run.sh
+```
+
+### The retrieval set
+
+163 rows: id, kind, expected passage (or `-`), split, question (94 calibration rows, plus 32 `held3` rows
+added for the reranker round and 37 `held4` rows added after criterion 3 was relaxed). The counts below are
+for the 94, as they were classed when the runs of the first three tries were made. In iteration 3, 16 `out`
+rows on a library topic were re-classed as `nearmiss` by a written rule (see "Near misses" below); the
+whole set is now 10 passage, 84 para, 44 off-topic out and 25 nearmiss rows.
+
+| kind | rows | what |
+|---|---|---|
+| `passage` | 10 | every `passage` row of `tests/eval/questions.tsv` (p01-p07, m1a-m4a), same question |
+| `para` | 48 | paraphrases written for this set, 4-6 per library passage, that share **no** search term with their passage; `tests/run.sh` checks this and that keyword search never returns the target |
+| `out` | 34 | out of the library: d01 d02 d03 d06 d07 from the eval set, plus 29 new (o01-o12, n01-n17), some near misses on a library topic ("how do I reset my router to factory settings", "which car brand is the most reliable") |
+| `nearmiss` | 2 | d04, d05: inside a passage's topic but not answered by it. Returning that passage is correct (the model has to decline); reported, never scored |
+
+Splits: `tune` (12 para, 8 out, 5 passage, d04) may be used to choose things. `held` (12 para, 9 out
+including the five d rows, 5 passage, d05) was the original held-out half. `held2` (24 para, 17 out) was
+added after `held` had been spent (below). Rows are not edited after their results were seen.
+
+Scoring: hit@1 = the expected passage is first; hit@3 = it is in the top 3; an `out` row is correct when no
+passage is returned.
+
+### Choosing the model (tune split only)
+
+All Q8_0 GGUFs, cosine of the question with every passage, the best threshold for each on the tune rows
+(maximising paraphrase hit@1 + out-of-library declines):
+
+| model | licence | tune para hit@1 | tune out declined | at threshold |
+|---|---|---|---|---|
+| bge-small-en-v1.5 | MIT | 12/12 | 5/8 | 0.54 |
+| bge-small-en-v1.5, with its query instruction | MIT | 12/12 | 5/8 | 0.52 |
+| **all-MiniLM-L6-v2** | Apache-2.0 | 12/12 | 6/8 | 0.12-0.15 |
+| multi-qa-MiniLM-L6-cos-v1 | Apache-2.0 | 11/12 | 7/8 | 0.29 (0.290-0.296) |
+| gte-small | MIT | 10/12 | 6/8 | 0.77 |
+| snowflake-arctic-embed-s, with its query prefix | Apache-2.0 | 12/12 | 3/8 | 0.46 |
+
+all-MiniLM-L6-v2 and multi-qa-MiniLM tie at 18 of 20; all-MiniLM-L6-v2 was taken for its much wider
+threshold range (0.036 vs 0.006). The bge, gte and arctic models put unrelated questions at cosines of
+0.4-0.8, too close to their paraphrase scores.
+
+### Threshold, first try: 0.14 on tune, run on held
+
+The midpoint of all-MiniLM-L6-v2's tune range (0.118-0.154) is 0.14. Run once on all rows:
+
+| mode | split | passage hit@3 | para hit@1 | para hit@3 | out declined |
+|---|---|---|---|---|---|
+| keyword | tune | 5/5 | 0/12 | 0/12 | 8/8 |
+| keyword | held | 5/5 | 0/12 | 0/12 | 9/9 |
+| meaning 0.14 | tune | 5/5 | 12/12 (100%) | 12/12 | 6/8 (75%) |
+| meaning 0.14 | held | 5/5 | 11/12 (92%) | 12/12 (100%) | **6/9 (67%)** |
+
+Held fails the out-of-library target (90%): d07 "how much storage does an iPhone have" got backups and
+note-sync, o05 "how many legs does a spider have" got plants, o08 "what is the square root of 144" got car.
+Their cosines (0.17-0.23) were above the threshold. The tune margin had been thin: the highest unrelated
+tune question was at 0.118, the lowest paraphrase at 0.154.
+
+### Threshold, second try: 0.24 on tune + held, run on held2
+
+With `held` spent, the same rule on tune + held together gives the range 0.231-0.253 and the default
+**0.24**. `held2` (24 paraphrases, 17 out-of-library questions, recorded with sha256 `c8879a50...` of its
+rows) was written and checked against keyword search only before 0.24 was run on it. Final run, with the
+code as committed:
+
+| mode | split | passage hit@1 | passage hit@3 | para hit@1 | para hit@3 | out declined |
+|---|---|---|---|---|---|---|
+| keyword | tune | 5/5 | 5/5 | 0/12 (0%) | 0/12 | 8/8 (100%) |
+| keyword | held | 4/5 | 5/5 | 0/12 (0%) | 0/12 | 9/9 (100%) |
+| keyword | held2 | - | - | 0/24 (0%) | 0/24 | 17/17 (100%) |
+| meaning 0.24 | tune | 5/5 | 5/5 | 11/12 (92%) | 11/12 (92%) | 6/8 (75%) |
+| meaning 0.24 | held (spent: used to choose 0.24) | 5/5 | 5/5 | 11/12 (92%) | 12/12 (100%) | 9/9 (100%) |
+| meaning 0.24 | **held2** | - | - | **22/24 (92%)** | **22/24 (92%)** | **13/17 (76%)** |
+| meaning 0.24 | all | 10/10 | 10/10 | 44/48 (92%) | 45/48 (94%) | 28/34 (82%) |
+
+- **Paraphrases:** met (held2 hit@1 92% >= 70%, hit@3 92% >= 85%). Misses: s14 "can answers produced by the
+  assistant itself be relied upon" (cosine 0.16, below the threshold) and s15 "what kinds of origin can a
+  stored note have" (backups and note-sync first). r13 (tune) is at 0.154.
+- **Eval passage rows:** all 10 keep their passage in the top 3 (p02 now has `line-format` first instead of
+  `library-rules`).
+- **d01 d02 d03 d06 d07:** all decline. `d04`/`d05` return car/plants, as with keyword search.
+- **Out of the library: not met on held2 (76% < 90%).** Returned a passage: n02 "who painted the mona lisa"
+  (birthdays, 0.27), n14 "how do I make a birthday cake" (birthdays, 0.27), n16 "what time does the post
+  office close" (bins, 0.30), n17 "how do I recycle old batteries" (bins, 0.33). On tune, o09 "how do I repot
+  an orchid" (plants, 0.30) and o11 "how do I reset my router to factory settings" (wifi, 0.44) are returned
+  at either threshold. These questions now reach the model, which has to decline them, as for d04/d05.
+
+Sweep, **after the fact** (not used to choose anything; held2 is now spent too): para hit@1 / out declined.
+
+| threshold | tune | held | held2 |
+|---|---|---|---|
+| 0.14 | 100% / 75% | 92% / 67% | 96% / 47% |
+| 0.20 | 92% / 75% | 92% / 78% | 92% / 65% |
+| **0.24** | 92% / 75% | 92% / 100% | 92% / 76% |
+| 0.28 | 75% / 75% | 92% / 100% | 83% / 88% |
+| 0.32 | 58% / 88% | 92% / 100% | 71% / 94% |
+| 0.35 | 50% / 88% | 83% / 100% | 58% / 100% |
+
+No single threshold meets both targets on every split: with this model, an absolute cosine threshold trades
+paraphrases found against out-of-library questions on a library topic. A threshold set from a third,
+untouched held-out set, a larger library, or a stronger model would be needed to claim the 90%.
+
+### Third try: a reranker (gte-reranker-modernbert-base), calibrated on tune + held + held2
+
+All three earlier splits are spent. The cosine-only rule above stays as the fallback; on top of it a
+cross-encoder reranker (see [architecture.md](architecture.md#meaning-search)) scores every candidate passage
+against the question, and a meaning-only candidate is kept only if that score is `>= BASICLY_MIN_RERANK`.
+
+**Reranker trial (all 94 calibration rows x all 9 passages, scored on the Pixel; Termux llama-server
+`--reranking`).** "top-1" = the expected passage gets the highest reranker score of all 9 (para + passage
+rows, 58); the last column is the full rule (keyword hits + cosine candidates + reranker cut) at its best
+setting on the pooled calibration rows, judged against acceptance criteria 1-3.
+
+| model (GGUF) | size | licence | top-1 of 58 | full rule meets 1-3 on calibration? |
+|---|---|---|---|---|
+| jina-reranker-v1-tiny-en Q8_0 (gpustack) | 37 MB | Apache-2.0 | 38 | no (best: para hit@1 39/48 with out 24/34) |
+| jina-reranker-v1-turbo-en Q8_0 (gpustack; same conversion as ggml-org's F16) | 42 MB | Apache-2.0 | 44 | no (40/48 with 28/34) |
+| ms-marco-MiniLM-L6-v2 Q8_0 (toolittlecakes) | 25 MB | Apache-2.0 | 25 | no (33/48 with 28/34) |
+| ms-marco-MiniLM-L12-v2 Q8_0 (sinjab) | 37 MB | Apache-2.0 | 20 | no (40/48 with 26/34) |
+| bge-reranker-base Q4_K_M (sinjab) | 219 MB | MIT | 53 | yes (40/48, 32/34), but over the ~150 MB size target and only on a 0.02-wide band of `BASICLY_MIN_RERANK` |
+| **gte-reranker-modernbert-base Q4_K_M** (keisuke-miyako) | **107 MB** | Apache-2.0 | **57** | **yes** (42/48, 31/34), on a 0.13-wide band |
+
+The small BERT rerankers (jina v1, ms-marco MiniLM) score poorly here because llama.cpp's converter drops
+their BERT pooler layer (`pooler.dense`): the GGUFs carry only the final classifier (`cls.output.*`, or
+`cls.*` for jina), so the score comes from an un-pooled CLS vector. bge-reranker-base (RoBERTa head) and
+gte-reranker-modernbert-base (ModernBERT head) convert completely. Matrices: devloop evidence, iteration 2.
+
+**Calibration rule (fixed before looking at held3).** Over the candidate cut `BASICLY_RERANK_MIN_SIM` (0.00-0.30
+in steps of 0.01) and `BASICLY_MIN_RERANK` (every midpoint between observed scores), on the pooled tune + held
++ held2 rows: keep only settings that meet criteria 1 and 2 there (para hit@1 >= 70%, hit@3 >= 85%, all 10
+eval passage rows in the top 3); among them take the most out-of-library declines, then the most para hit@1,
+then hit@3; of the tied plateau take the midpoint. For gte: `BASICLY_RERANK_MIN_SIM` 0.23-0.25 ->
+**0.24**, `BASICLY_MIN_RERANK` 0.558-0.690 -> **0.62**. A looser candidate cut was tried and is worse: below
+0.23, on-topic out-of-library questions ("how do I reset my router to factory settings": wifi 1.64; "how do
+I recycle old batteries": bins 1.05) reach the reranker, which scores them as high as real paraphrases. So
+the calibrated cut equals `BASICLY_MIN_SIM`, and the reranker works as a second, stricter judge of the
+cosine hits (and reorders all hits), not as a recall stage.
+
+Calibration rows, run through the real `bin/search` on the Pixel (`tests/retrieval/run.sh`, the three
+spent splits only; it reproduced the offline simulation exactly):
+
+| mode | split | passage hit@3 | para hit@1 | para hit@3 | out declined |
+|---|---|---|---|---|---|
+| cosine 0.24 | tune / held / held2 | 5/5, 5/5, - | 11/12, 11/12, 22/24 | 11/12, 12/12, 22/24 | 6/8, 9/9, 13/17 |
+| cosine 0.24 | pooled | 10/10 | 44/48 (92%) | 45/48 (94%) | 28/34 (82%) |
+| reranker | tune / held / held2 | 5/5, 5/5, - | 10/12, 12/12, 20/24 | 10/12, 12/12, 20/24 | 6/8, 9/9, 16/17 |
+| reranker | pooled | 10/10 | 42/48 (88%) | 42/48 (88%) | 31/34 (91%) |
+
+On held2 alone the reranker's hit@3 is 83% (20/24): the rule's paraphrase misses are rows whose cosine is
+below 0.24 (unchanged from cosine only) plus two the reranker rejects. d01 d02 d03 d06 d07 all decline.
+
+**held3, pre-registered.** 32 new rows (t01-t18: 18 paraphrases covering every passage; u01-u14: 14
+out-of-library questions, 10 of them on-topic near misses such as "how do I wrap a birthday present", "what
+is the best engine oil brand", "how do I speed up a slow router"), checked against keyword search only by
+`tests/run.sh`. Before any meaning-search run on them, the sha256 of their rows
+(`grep -v '^#' tests/retrieval/questions.tsv | awk -F '\t' '$4 == "held3"' | sha256sum`) is
+`2ea0d6e98692418f6dd5fcb2d73ad157ecd96001f4289053267bc5a478da3f27`. Settings frozen as above
+(`BASICLY_MIN_SIM` 0.24, `BASICLY_RERANK_MIN_SIM` 0.24, `BASICLY_MIN_RERANK` 0.62, `BASICLY_TOP` 3).
+
+**held3, measured once** (2026-11-16, the whole set in one `tests/retrieval/run.sh` run on the Pixel; the
+phone's copy printed the same sha256 just before the run):
+
+| mode | split | para hit@1 | para hit@3 | out declined |
+|---|---|---|---|---|
+| keyword | held3 | 0/18 (0%) | 0/18 | 14/14 (100%) |
+| cosine 0.24 | held3 | 16/18 (89%) | 16/18 (89%) | 6/14 (43%) |
+| **reranker** | **held3** | **16/18 (89%)** | **16/18 (89%)** | **9/14 (64%)** |
+| reranker | all 4 splits | 58/66 (88%) | 58/66 (88%) | 40/48 (83%) |
+
+- **Criterion 1 (paraphrases): met on held3.** hit@1 89% >= 70%, hit@3 89% >= 85%. Misses: t09 "can I trust
+  what the assistant itself wrote earlier" (no candidate: cosine below 0.24) and t11 "how is a reply meant
+  to be read aloud marked" (library-rules first, line-format not a candidate).
+- **Criterion 2: met.** All 10 eval passage rows keep their passage in the top 3 (10/10, as keyword only).
+- **d01 d02 d03 d06 d07: all decline (5/5).** `d04`/`d05` return car/plants (not scored).
+- **Criterion 3 (out of library >= 90% declined): NOT met on held3: 64% (9/14).** The reranker turns away
+  u01 "how do I wrap a birthday present", u02 "what is the best engine oil brand" and u03 "how do I compost
+  kitchen scraps", which cosine alone returned, but keeps five on-topic near misses. Their reranker scores,
+  looked at **after** the run (diagnosis only, nothing was changed): u04 "how do I water a lawn in a drought"
+  plants 1.26, u06 "how do I back up photos to a laptop" backups 1.03, u07 "which tablet has the longest
+  battery life" note-sync 1.33, u09 "what flowers grow well in shade" birthdays 0.91, u10 "how much does a
+  new car cost" car 0.70. These sit inside the range of true paraphrases (median target score about 1.2), so
+  no `BASICLY_MIN_RERANK` would separate them with this model. They are the same kind of question as
+  d04/d05: on a library topic, not answered by the passage. They reach the chat model, which has to decline.
+  held3 is now spent too.
+
+Raw run output (table, summary, latency) is in the devloop evidence for iteration 2.
+
+### Near misses: criterion 3 relaxed (the owner's decision, 2026-11-16), and held4
+
+**What was decided, in plain words.** held3 showed that retrieval can't tell "this question is on a passage's
+topic" from "this passage answers it": with every model and threshold tried, "how much does a new car cost"
+reaches the car passage. So the project owner relaxed acceptance criterion 3. Search may return the topic passage for an
+on-topic near miss; whether such a question ends in "I do not know that." is the chat model's job (and a
+later grounding check's), built and measured end to end in part 1b, not here. **Criterion 3 now reads:**
+with meaning search and the reranker on, on the held split, **off-topic** out-of-library rows (no library
+passage is on their topic) return no passage in at least 90% of rows, and all of d01 d02 d03 d06 d07
+decline. Before this decision criterion 3 counted every out-of-library row, and on held3 it was **not met:
+64% (9 of 14) declined with the reranker, 43% (6 of 14) with cosine only** (the table above, unchanged).
+
+**The near-miss rule** (written down before any row was re-classed): a question is a `nearmiss` when it
+shares a topic with a library passage, but no passage holds its answer. Its expected passage is that topic
+passage; it is reported per split and never scored. Topics, one per passage: backing up the notes
+(`backups`); household rubbish and recycling (`bins`); the two birthdays and the flowers they like
+(`birthdays`); the car and its upkeep (`car`); basicly's library and passages (`library-rules`); basicly's
+output lines (`line-format`); syncing notes between the phone, the tablet and the server, and those devices
+(`note-sync`); growing and watering plants (`plants`); the home Wi-Fi and router (`wifi`). A word in common
+is not enough: "how do I write a json schema" (u08) stays `out` although `line-format` mentions JSON.
+
+Re-classed by the rule, from `out` to `nearmiss`, on the already spent splits (text and split unchanged):
+
+| split | re-classed rows (topic) |
+|---|---|
+| tune | o02 flat tire (car), o09 repot an orchid (plants), o11 reset the router (wifi) |
+| held2 | n12 car brand (car), n13 tomatoes (plants), n14 birthday cake (birthdays), n17 recycle batteries (bins) |
+| held3 | u01 birthday present (birthdays), u02 engine oil brand (car), u03 compost (bins), u04 lawn (plants), u05 slow router (wifi), u06 photo backup (backups), u07 tablet battery (note-sync), u09 shade flowers (plants), u10 new car cost (car) |
+
+d04 and d05 were `nearmiss` already. **d06 and d07 stay `out`**, because the criterion names them: by the
+rule they are arguably on topic ("what battery does a Tesla use": a car; "how much storage does an iPhone
+have": a phone), so keeping them scored is the stricter choice. They declined in every reranker run so far.
+After the re-class the off-topic `out` rows are: tune 5, held 9 (incl. the five d rows), held2 13, held3 5.
+The held3 rows' sha256 changes with the re-class (only the kind and expect columns): as measured it was
+`2ea0d6e9...3f27` (above); the re-classed rows are `1979695c18bf66020dfec9ff2536a13b843794190f8b94ffadf868159af04c3e`.
+`questions-before-reclass.tsv` in the devloop evidence (iteration 3) is the file before the re-class.
+
+**Per-split check of the chosen setting.** The iteration-2 calibration
+checked criteria 1 and 2 only on the pooled spent rows. Per split, with the re-classed rows, offline from the
+score matrices (iteration-2 matrices for the 94 calibration rows; held3's cosines and reranker scores
+computed on the Pixel the same way, iteration-3 evidence `persplit.py`), criteria 1-3 (3 as relaxed):
+
+| setting (cut / `BASICLY_MIN_RERANK`) | split | para hit@1 | para hit@3 | passage hit@3 | off-topic out declined | d rows | nearmiss returned a passage | criteria 1-3 |
+|---|---|---|---|---|---|---|---|---|
+| 0.24 / 0.62 (iteration 2) | tune | 10/12 (83%) | **10/12 (83%)** | 5/5 | 5/5 | - | 3/4 | **fails** (hit@3) |
+| 0.24 / 0.62 | held | 12/12 | 12/12 | 5/5 | 9/9 | 5/5 | 1/1 | met |
+| 0.24 / 0.62 | held2 | 20/24 (83%) | **20/24 (83%)** | - | 13/13 | - | 1/4 | **fails** (hit@3) |
+| 0.24 / 0.62 | held3 | 16/18 (89%) | 16/18 (89%) | - | 5/5 | - | 5/9 | met |
+| **0.24 / 0.01 (iteration 3)** | tune | 11/12 (92%) | 11/12 (92%) | 5/5 | 5/5 | - | 3/4 | met |
+| 0.24 / 0.01 | held | 12/12 | 12/12 | 5/5 | 9/9 | 5/5 | 1/1 | met |
+| 0.24 / 0.01 | held2 | 22/24 (92%) | 22/24 (92%) | - | 12/13 (92%) | - | 2/4 | met |
+| 0.24 / 0.01 | held3 | 16/18 (89%) | 16/18 (89%) | - | 5/5 | - | 8/9 | met |
+| 0.24 / 0.01 | pooled | 61/66 (92%) | 61/66 (92%) | 10/10 | 31/32 (97%) | 5/5 | 14/18 | met |
+
+So the iteration-2 setting fails criterion 1 on two single splits, and that forced a change. **Rule for the
+new setting** (fixed before held4 was written): among the settings (cut -0.10 to 0.40 in steps of 0.01,
+`BASICLY_MIN_RERANK` at every midpoint between observed scores) that meet criteria 1, 2 and the relaxed 3 on
+**every** spent split on its own (tune, held, held2, held3), take the most pooled off-topic declines, then the
+most para hit@1, then hit@3, and the middle of the tied plateau. 285 settings qualify. Unrestricted, the
+plateau is cut 0.23 with `BASICLY_MIN_RERANK` -0.263 to 0.290 (pooled para hit@1 62/66). With the cut held at
+`BASICLY_MIN_SIM` = 0.24, as the owner confirmed (below), the plateau is `BASICLY_MIN_RERANK` -0.263 to 0.290
+(pooled para hit@1 61/66, one row fewer) -> midpoint **0.01**. The cut stays **0.24**. The one off-topic row
+the new setting lets through on the spent splits is n16 "what time does the post office close" (bins). The
+reranker still rejects meaning hits: compared with cosine only at 0.24 it turns away n02 "who painted the mona
+lisa" (birthdays). Output: `pick3-output.txt`, `pick3-cut024-output.txt` (iteration-3 evidence).
+
+**The owner's confirmation of the cut.** The owner asked for a loose cosine cut before the reranker; the calibration put it at
+`BASICLY_MIN_SIM` (0.24), so the reranker narrows and reorders the cosine hits and adds no recall. The owner
+accepted this on 2026-11-16 together with the decision above. Nothing in the code changed for it.
+
+**held4, pre-registered.** 37 new rows, written after the decision and before any meaning-search run on them:
+v01-v18, 18 paraphrases, two per library passage; w01-w12, 12 off-topic out rows; y01-y07, 7 near misses
+by the rule above (car, wifi, bins, birthdays, backups, note-sync, plants). Checked against keyword search
+only (`tests/run.sh`): no paraphrase shares a search term with its passage, and keyword search never returns
+its target (v18 "where is the login code for the home internet written" gets `line-format` by keyword,
+not `wifi`); no `w` row is found by keyword search. Settings frozen: `BASICLY_MIN_SIM` 0.24,
+`BASICLY_RERANK_MIN_SIM` 0.24, `BASICLY_MIN_RERANK` 0.01, `BASICLY_TOP` 3; same models and servers.
+`grep -v '^#' tests/retrieval/questions.tsv | awk -F '\t' '$4 == "held4"' | sha256sum` gives
+held4 sha256: `d22da2b00245af3cf62f883f7f5691535626fa40f8bed847e76eb449f43e273c`
+(`tests/run.sh` checks the rows still match it).
+
+**held4, measured once** (2026-11-16 19:19, the whole set in one `tests/retrieval/run.sh` run on the Pixel,
+both servers as in architecture.md; the phone's copy printed the same sha256 just before the run; battery 61%
+on the Pi's USB, no chat model):
+
+| mode | split | para hit@1 | para hit@3 | off-topic out declined | nearmiss: returned their topic passage (not scored) |
+|---|---|---|---|---|---|
+| keyword | held4 | 0/18 (0%) | 0/18 (0%) | 12/12 (100%) | 1/7 |
+| cosine 0.24 | held4 | 15/18 (83%) | 16/18 (89%) | 11/12 (92%) | 6/7 |
+| **reranker** | **held4** | **16/18 (89%)** | **16/18 (89%)** | **12/12 (100%)** | 6/7 |
+
+- **Criterion 1: met on held4.** hit@1 89% >= 70%, hit@3 89% >= 85%. Misses: v09 "what goes at the top of a
+  stored note" (note-sync, backups; library-rules not a candidate) and v11 "how does a reply flag something
+  meant to be spoken aloud" (nothing returned: line-format's cosine is below 0.24). Both are library-rules /
+  line-format rows, the same two passages as most earlier misses.
+- **Criterion 2: met.** All 10 eval passage rows keep their passage in the top 3 (10/10; keyword only 10/10).
+- **Criterion 3 (as relaxed): met on held4.** 12/12 off-topic rows decline (100% >= 90%); cosine alone let
+  w01 "what is the distance from the earth to the moon" through (car), the reranker turned it away. **d01 d02
+  d03 d06 d07: all decline (5/5).**
+- **Near misses (not scored), held4:** y01 tyre pressure -> nothing; y02 wifi name -> wifi; y03 pizza boxes
+  -> bins; y04 Maria's age -> birthdays; y05 backup size -> backups (also by keyword); y06 sync without
+  internet -> note-sync, backups; y07 cactus in winter -> plants. These reach the chat model, which has to
+  answer "I do not know that." (part 1b). d04/d05 return car/plants, as always.
+
+The same run on the spent splits, with the new setting (reranker on; it matches the offline per-split
+table above row for row):
+
+| split | para hit@1 | para hit@3 | passage hit@3 | off-topic out declined | nearmiss: returned their topic passage |
+|---|---|---|---|---|---|
+| tune | 11/12 (92%) | 11/12 (92%) | 5/5 | 5/5 | 3/4 |
+| held | 12/12 | 12/12 | 5/5 | 9/9 | 1/1 |
+| held2 | 22/24 (92%) | 22/24 (92%) | - | 12/13 (92%) | 2/4 |
+| held3 | 16/18 (89%) | 16/18 (89%) | - | 5/5 | 7/9 |
+| all 5 splits | 77/84 (92%) | 77/84 (92%) | 10/10 | 43/44 (98%) | 19/25 |
+
+Latency in the same run (whole `bin/search` command, warm index, 162 questions): reranker on mean 1176 ms,
+median 1214 ms, max 2455 ms; cosine only mean 687 ms, median 690 ms, max 789 ms; added by the reranker mean
+490 ms, median 529 ms, max 1670 ms; first cosine search from an empty index 1371 ms. Raw output:
+`retrieval-run-held4.txt` (iteration-3 evidence).
+
+### Keyword search unchanged
+
+`tests/retrieval/keyword-diff.sh <old bin/search>` (old = `bin/search` before meaning search) on the phone,
+with the embedding server up: all 141 eval + retrieval questions in plain, `-t` and `-f` mode give
+byte-identical output with `BASICLY_EMBED_URL` unset (423 comparisons), and `-t`/`-f` are byte-identical
+with meaning search on (282 comparisons). 0 differences. `tests/run.sh` checks the same with no server.
+With the reranker (iteration 2, 173 questions incl. held3): 519 comparisons with meaning off and 346 `-t`/`-f`
+comparisons with the embedder and the reranker on, 0 differences, both on the Pi with the stubs and on the
+phone with the real servers. Iteration 3 (210 questions incl. held4, `BASICLY_MIN_RERANK` 0.01): 630 comparisons with meaning off
+and 420 `-t`/`-f` comparisons with the embedder and the reranker on, 0 differences, again both on the Pi with
+the stubs and on the phone with the real servers.
+
+### Cost on the Pixel 6a
+
+| | |
+|---|---|
+| `bin/search`, meaning + reranker on, warm index | mean 1176 ms, median 1228 ms, max 2403 ms (125 questions) |
+| added by the reranker (same question, reranker on minus cosine only) | mean 489 ms, median 536 ms, max 1723 ms |
+| `bin/search`, cosine only, warm index (same run) | mean 686 ms, median 684 ms, max 820 ms |
+| reranker llama-server RSS (gte-reranker-modernbert-base Q4_K_M) | about 146 MB |
+| `bin/search`, meaning on, warm index | mean 626 ms, median 626 ms, max 741 ms (93 questions) |
+| `bin/search`, meaning on, first search (embeds all 9 passages) | 1.37 s |
+| `bin/search`, keyword only | about 130 ms |
+| one `/v1/embeddings` request (curl) | about 60 ms |
+| llama-server RSS (all-MiniLM-L6-v2 Q8_0) | about 50-56 MB |
+
+Most of the meaning-on time is process start-up in Termux (about 30 ms per `bash`/`awk` start). Battery
+stayed at 58-59% on the Pi's USB charge through all embedding runs; the chat model was not run.
 
 ## Earlier measurements on the Pixel 6a
 

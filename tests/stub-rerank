@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Stand-in for bin/rerank, used by tests/run.sh (BASICLY_RERANK_CMD). No network, no model. Same protocol: the
+# first input line is the question, every further line a passage; prints "model <id>" then one score per passage.
+# Score: 2 x (the passage words that share a concept of tests/stub-embed with a question word) - 1, so a
+# passage on the question's concept scores >= 1 and any other -1. Tests set BASICLY_MIN_RERANK=0.
+#   STUB_RERANK_LOW=<regex>  a passage matching it (awk regex, lower case) scores -9 (the reranker rejects it)
+#   STUB_RERANK_LOG=<file>   append "question|passage" for every pair it scores
+#   STUB_RERANK_FAIL=1       exit 1 without output (an unreachable server)
+#   STUB_RERANK_BAD=1        print one score too few (a broken reply)
+#   STUB_RERANK_JUNK=1       print "x" instead of the first score
+set -u
+[ -n "${STUB_RERANK_FAIL:-}" ] && exit 1
+in="$(cat)"
+echo "model stub-rerank"
+printf '%s\n' "$in" | awk -v bad="${STUB_RERANK_BAD:-}" -v junk="${STUB_RERANK_JUNK:-}" -v low="${STUB_RERANK_LOW:-}" -v logf="${STUB_RERANK_LOG:-}" '
+BEGIN {
+  nc = split("car|plants|wifi|backups|zebra|speech", cn, "|")
+  w["car"] = "car vehicle automobile oil lubricant miles odometer engine"
+  w["plants"] = "fern cactus water houseplants irrigate succulent drink"
+  w["wifi"] = "wifi wi fi password router wireless passphrase network"
+  w["backups"] = "backups backup nightly night archive snapshots"
+  w["zebra"] = "zebra zebras stripes"
+  w["speech"] = "speech spoken voice say"
+  for (c = 1; c <= nc; c++) { k = split(w[cn[c]], a, " "); for (i = 1; i <= k; i++) concept[a[i]] = c }
+}
+function words(s, arr) { s = tolower(s); gsub(/[^a-z0-9]+/, " ", s); return split(s, arr, " ") }
+NR == 1 { q = $0; n = words($0, qw); for (i = 1; i <= n; i++) if (qw[i] in concept) qc[concept[qw[i]]] = 1; next }
+{
+  if (bad && NR == 2) next
+  if (logf != "") print q "|" $0 >> logf
+  s = -1; n = words($0, dw); for (i = 1; i <= n; i++) if ((dw[i] in concept) && (concept[dw[i]] in qc)) s += 2
+  if (low != "" && tolower($0) ~ low) s = -9
+  if (junk && NR == 2) { print "x"; next }
+  print s
+}'
